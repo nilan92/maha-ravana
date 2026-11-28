@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { loadOptionalModel } from '../engine/modelLoader.js';
 
 // Friendly, Interactive Sri Lankan Wildlife across Heladiva (Elephants + Calves, Spotted Deer, Monkeys, Turtles, Herons & Samanala Butterflies!)
 export class HeladivaWildlife {
@@ -9,6 +10,7 @@ export class HeladivaWildlife {
     this.animals = []; // Interactive friendly creatures { type, si, en, group, pos, reactTimer, update }
     this.butterflies = [];
     this.sparkles = [];
+    this.customMixers = [];
     this.time = 0;
 
     this._spawnElephants();
@@ -17,6 +19,23 @@ export class HeladivaWildlife {
     this._spawnSeaTurtles();
     this._spawnHerons();
     this._spawnButterflies();
+    this._tryLoadCustomWildlifeModels();
+  }
+
+  _tryLoadCustomWildlifeModels() {
+    const swapSlot = (animalType, slotKey, targetHeight) => {
+      const matching = this.animals.filter((a) => a.type === animalType);
+      matching.forEach((a) => {
+        loadOptionalModel(slotKey, { targetHeight }).then((loaded) => {
+          if (!loaded) return;
+          a.group.children.forEach((c) => (c.visible = false));
+          a.group.add(loaded.group);
+          if (loaded.mixer) this.customMixers.push(loaded.mixer);
+        });
+      });
+    };
+    swapSlot('elephant', 'elephant', 3.4);
+    swapSlot('deer', 'deer', 1.45);
   }
 
   _spawnElephants() {
@@ -472,6 +491,9 @@ export class HeladivaWildlife {
 
   update(dt, playerPos) {
     this.time += dt;
+    for (let i = 0; i < this.customMixers.length; i++) {
+      this.customMixers[i].update(dt);
+    }
 
     for (let i = 0; i < this.animals.length; i++) {
       const a = this.animals[i];

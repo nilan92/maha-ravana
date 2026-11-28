@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { loadOptionalModel } from '../engine/modelLoader.js';
 
 const _dmFwd = new THREE.Vector3();
 const _dmRider = new THREE.Vector3();
@@ -45,7 +46,22 @@ export class DanduMonara {
     // Active Surya Energy Bolts fired from the Peacock Crest!
     this.bolts = [];
 
+    this.customMixer = null;
     this._buildPeacockCraft();
+    this._tryLoadCustomGLB();
+  }
+
+  _tryLoadCustomGLB() {
+    loadOptionalModel('dandu_monara', { targetHeight: 2.8 }).then((loaded) => {
+      if (!loaded) return;
+      // Hide procedural hull/wings while keeping Rasadiya glow & dock ring!
+      this.group.children.forEach((c) => {
+        if (c !== this.engineCore && c !== this.engineGlow && c !== this.dockRing) c.visible = false;
+      });
+      loaded.group.position.y = -0.7;
+      this.group.add(loaded.group);
+      this.customMixer = loaded.mixer;
+    });
   }
 
   _buildPeacockCraft() {
@@ -353,6 +369,7 @@ export class DanduMonara {
   update(dt, time, steerInput, climbBias, skyTargets, world, audio, haptics, onHitTarget, onCrashImpact) {
     this.engineCore.rotation.y += dt * 4.5;
     this.engineCore.rotation.x += dt * 2.5;
+    if (this.customMixer) this.customMixer.update(dt);
 
     if (!this.flying) {
       // Majestic idle hover wherever parked (Summit Pad, Valley, Pidurangala, Stupa, etc.)

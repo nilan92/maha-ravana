@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { VerletCape } from '../engine/physics.js';
+import { loadOptionalModel } from '../engine/modelLoader.js';
 
 const _rUp = new THREE.Vector3(0, 1, 0);
 const _rFwd = new THREE.Vector3();
@@ -201,42 +201,16 @@ export class RavanaCharacter {
     this._tryLoadCustomGLB();
   }
 
-  // Automatically loads public/models/ravana.glb if the user drops in a realistic Envato / AI-generated GLB!
+  // Automatically loads public/models/<ravana> when enabled in public/models/manifest.json!
   _tryLoadCustomGLB() {
-    const loader = new GLTFLoader();
-    loader.load(
-      '/models/ravana.glb',
-      (gltf) => {
-        const model = gltf.scene;
-        const box = new THREE.Box3().setFromObject(model);
-        const size = new THREE.Vector3();
-        box.getSize(size);
-        const scale = size.y > 0.01 ? 2.15 / size.y : 1;
-        model.scale.setScalar(scale);
-        model.position.y = -box.min.y * scale;
-        model.traverse((n) => {
-          if (n.isMesh) {
-            n.castShadow = true;
-            n.receiveShadow = true;
-          }
-        });
-        this.hips.visible = false;
-        this.root.add(model);
-        this.customModel = model;
-        if (gltf.animations && gltf.animations.length > 0) {
-          this.customMixer = new THREE.AnimationMixer(model);
-          gltf.animations.forEach((clip) => {
-            this.customActions[clip.name.toLowerCase()] = this.customMixer.clipAction(clip);
-          });
-          const first = Object.values(this.customActions)[0];
-          if (first) first.play();
-        }
-      },
-      undefined,
-      () => {
-        // No custom GLB present — use our high-craft sculpted procedural Ravana seamlessly!
-      }
-    );
+    loadOptionalModel('ravana', { targetHeight: 2.15 }).then((loaded) => {
+      if (!loaded) return;
+      this.hips.visible = false;
+      this.root.add(loaded.group);
+      this.customModel = loaded.group;
+      this.customMixer = loaded.mixer;
+      this.customActions = loaded.actions;
+    });
   }
 
   _buildAnatomicalRig() {

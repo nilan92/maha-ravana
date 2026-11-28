@@ -1,0 +1,7 @@
+{
+  "_comment": "Drop any Envato Elements, Meshy, or Sketchfab .glb 3D model into public/models/ and set its filename below (e.g. \"ravana\": \"ravana.glb\"). Null slots use the built-in procedural 3D art with zero 404s!",
+  "ravana": null,
+  "dandu_monara": null,
+  "elephant": null,
+  "deer": null
+}
