@@ -1,0 +1,1502 @@
+:root {
+  --ink: #14110e;
+  --ink-soft: rgba(18, 15, 12, 0.86);
+  --ink-sheer: rgba(16, 13, 10, 0.46);
+  --ivory: #f1e8d6;
+  --ivory-muted: rgba(241, 232, 214, 0.72);
+  --brass: #c6a15b;
+  --brass-dim: rgba(198, 161, 91, 0.36);
+  --brass-faint: rgba(198, 161, 91, 0.18);
+  --vermilion: #a83c2a;
+  --verdigris: #385a4f;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--ink);
+  color: var(--ivory);
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  touch-action: none;
+  overscroll-behavior: none;
+}
+
+#game-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* ============================================================================
+   HANDCRAFTED LOADING SCREEN (Matte Volcanic Ink & Fine Brass Linework)
+   ============================================================================ */
+#loading-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: radial-gradient(circle at 50% 44%, #1e1812 0%, #110e0b 70%, #0b0907 100%);
+  transition: opacity 480ms ease, visibility 480ms ease;
+}
+#loading-screen.done {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.load-embers {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.load-embers span {
+  position: absolute;
+  bottom: -10px;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--brass);
+  animation: riseEmber 6s ease-in infinite;
+  opacity: 0;
+}
+.load-embers span:nth-child(1) { left: 18%; animation-delay: 0s; }
+.load-embers span:nth-child(2) { left: 34%; animation-delay: 1.4s; }
+.load-embers span:nth-child(3) { left: 50%; animation-delay: 0.6s; }
+.load-embers span:nth-child(4) { left: 66%; animation-delay: 2.1s; }
+.load-embers span:nth-child(5) { left: 80%; animation-delay: 1.0s; }
+.load-embers span:nth-child(6) { left: 88%; animation-delay: 2.8s; }
+
+@keyframes riseEmber {
+  0% { transform: translateY(0); opacity: 0; }
+  25% { opacity: 0.55; }
+  80% { opacity: 0.3; }
+  100% { transform: translateY(-65vh); opacity: 0; }
+}
+
+.load-core {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: min(84vw, 310px);
+  text-align: center;
+}
+
+.mandala-wrap {
+  position: relative;
+  width: 110px;
+  height: 110px;
+  margin-bottom: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.mandala-outer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  animation: spinCW 24s linear infinite;
+}
+.mandala-inner {
+  width: 66px;
+  height: 66px;
+  animation: spinCCW 16s linear infinite;
+}
+@keyframes spinCW {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes spinCCW {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
+}
+
+.load-si {
+  font-family: 'Noto Serif Sinhala', serif;
+  font-size: 0.86rem;
+  font-weight: 500;
+  color: var(--brass);
+  letter-spacing: 0.14em;
+  margin-bottom: 4px;
+}
+.load-en {
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 1.4rem;
+  font-weight: 600;
+  letter-spacing: 0.28em;
+  color: var(--ivory);
+  margin-bottom: 20px;
+}
+
+.load-bar-shell {
+  width: 100%;
+  height: 2px;
+  background: rgba(241, 232, 214, 0.14);
+  overflow: hidden;
+}
+.load-bar-fill {
+  height: 100%;
+  width: 12%;
+  background: var(--brass);
+  transition: width 240ms ease-out;
+}
+
+.load-meta {
+  width: 100%;
+  margin-top: 10px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.68rem;
+  color: var(--ivory-muted);
+}
+#load-status {
+  font-family: 'Noto Serif Sinhala', 'Inter', sans-serif;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#load-pct {
+  font-weight: 600;
+  color: var(--brass);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+#touch-surface {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  touch-action: none;
+}
+
+/* Subtle Peripheral Motion Blur */
+#motion-blur-fx {
+  position: fixed;
+  inset: 0;
+  z-index: 7;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(circle at 50% 50%, transparent 48%, rgba(241, 232, 214, 0.1) 86%, rgba(20, 17, 14, 0.22) 100%);
+  -webkit-mask-image: radial-gradient(circle at 50% 50%, transparent 45%, black 90%);
+  mask-image: radial-gradient(circle at 50% 50%, transparent 45%, black 90%);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+  transition: opacity 120ms ease-out;
+}
+
+/* Haptic Edge Vignette */
+#haptic-vignette {
+  position: fixed;
+  inset: 0;
+  z-index: 8;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 150ms ease-out;
+}
+#haptic-vignette[data-tone='gold'] {
+  box-shadow: inset 0 0 70px 10px rgba(198, 161, 91, 0.55);
+}
+#haptic-vignette[data-tone='ember'] {
+  box-shadow: inset 0 0 65px 10px rgba(186, 86, 40, 0.55);
+}
+#haptic-vignette[data-tone='crimson'] {
+  box-shadow: inset 0 0 90px 18px rgba(168, 42, 34, 0.72);
+}
+
+/* ============================================================================
+   CINEMATIC INTRO LETTERBOX (Clean Cinema Matte Bars)
+   ============================================================================ */
+#intro-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 26;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 420ms ease, visibility 420ms ease;
+}
+#intro-overlay.visible {
+  opacity: 1;
+  visibility: visible;
+}
+.letterbox {
+  position: absolute;
+  left: 0;
+  right: 0;
+  background: #0d0b09;
+}
+.letterbox.top {
+  top: 0;
+  height: 10vh;
+  min-height: 50px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-top: env(safe-area-inset-top);
+  border-bottom: 1px solid var(--brass-faint);
+}
+.intro-step {
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.28em;
+  color: var(--brass);
+}
+.letterbox.bottom {
+  bottom: 0;
+  min-height: 17vh;
+  padding: 18px 24px max(22px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  border-top: 1px solid var(--brass-faint);
+}
+.intro-si {
+  font-family: 'Noto Serif Sinhala', serif;
+  font-size: clamp(0.98rem, 3.6vw, 1.28rem);
+  font-weight: 600;
+  color: var(--brass);
+  margin-bottom: 5px;
+}
+.intro-en {
+  font-size: clamp(0.84rem, 2.6vw, 0.98rem);
+  color: var(--ivory);
+  max-width: 560px;
+  line-height: 1.5;
+}
+.skip-pill {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  right: max(16px, env(safe-area-inset-right));
+  padding: 6px 14px;
+  border-radius: 2px;
+  border: 1px solid var(--brass-dim);
+  background: rgba(18, 15, 12, 0.78);
+  color: var(--ivory);
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  cursor: pointer;
+}
+
+/* ============================================================================
+   PRESTIGE CONSOLE TITLE SCREEN (Frameless Scrim — Zero Generic SaaS Card!)
+   ============================================================================ */
+#title-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 20px 20px max(26px, env(safe-area-inset-bottom));
+  background: linear-gradient(180deg, rgba(16, 13, 10, 0) 34%, rgba(16, 13, 10, 0.66) 72%, rgba(12, 10, 8, 0.92) 100%);
+  transition: opacity 420ms ease, visibility 420ms ease;
+}
+#title-screen.hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.title-card {
+  max-width: 460px;
+  width: 100%;
+  padding: 12px 10px 4px;
+  text-align: center;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+
+.modal-card {
+  max-width: 400px;
+  width: 100%;
+  padding: 22px 22px;
+  text-align: center;
+  background: rgba(18, 15, 12, 0.94);
+  border: 1px solid var(--brass-dim);
+  outline: 1px solid var(--brass-faint);
+  outline-offset: -6px;
+  border-radius: 3px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75);
+}
+
+.sinhala-crest {
+  font-family: 'Noto Serif Sinhala', serif;
+  font-size: 0.84rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  color: var(--brass);
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.9);
+  margin-bottom: 4px;
+}
+
+.title-card h1 {
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: clamp(2rem, 8.2vw, 3.1rem);
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  color: var(--ivory);
+  text-shadow: 0 3px 18px rgba(0, 0, 0, 0.85);
+}
+
+.subtitle {
+  font-family: 'Noto Serif Sinhala', serif;
+  font-size: 0.88rem;
+  letter-spacing: 0.16em;
+  color: var(--brass);
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.9);
+  margin: 4px 0 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+.subtitle::before,
+.subtitle::after {
+  content: '';
+  height: 1px;
+  width: 42px;
+  background: linear-gradient(90deg, transparent, var(--brass), transparent);
+}
+
+.tagline {
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: rgba(241, 232, 214, 0.86);
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.95);
+  margin-bottom: 16px;
+}
+
+.title-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.title-actions .tour-cta {
+  grid-column: 1 / -1;
+}
+
+/* Hand-Carved Kandyan Puskola / Temple Plaque CTAs (Free-Form Pointed Leaf Silhouette — Not Basic Rectangles!) */
+.mythic-cta {
+  position: relative;
+  width: 100%;
+  padding: 11px 22px;
+  border: none;
+  border-radius: 0;
+  background: linear-gradient(180deg, rgba(164, 56, 36, 0.94), rgba(118, 34, 22, 0.96));
+  color: var(--ivory);
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  /* Organic tapered Puskola palm-leaf / temple arch pointed crest */
+  clip-path: polygon(14px 0%, calc(100% - 14px) 0%, 100% 50%, calc(100% - 14px) 100%, 14px 100%, 0% 50%);
+  box-shadow: inset 0 1px 0 rgba(235, 200, 128, 0.65), inset 0 -1px 0 rgba(235, 200, 128, 0.45);
+  filter: drop-shadow(0 0 1px rgba(198, 161, 91, 0.85)) drop-shadow(0 6px 14px rgba(0, 0, 0, 0.55));
+  transition: background 140ms ease, filter 140ms ease, transform 120ms ease;
+}
+.mythic-cta::before,
+.mythic-cta::after {
+  content: '◆';
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 0.48rem;
+  color: var(--brass);
+  opacity: 0.85;
+  pointer-events: none;
+}
+.mythic-cta::before { left: 10px; }
+.mythic-cta::after { right: 10px; }
+.mythic-cta:hover {
+  background: linear-gradient(180deg, rgba(184, 64, 42, 0.98), rgba(136, 40, 26, 0.98));
+  filter: drop-shadow(0 0 1.4px rgba(241, 232, 214, 0.95)) drop-shadow(0 8px 18px rgba(0, 0, 0, 0.65));
+}
+.mythic-cta:active {
+  transform: scale(0.97);
+}
+.mythic-cta.alt {
+  background: linear-gradient(180deg, rgba(44, 72, 62, 0.94), rgba(26, 46, 40, 0.96));
+}
+.mythic-cta.alt:hover {
+  background: linear-gradient(180deg, rgba(56, 90, 78, 0.98), rgba(34, 58, 50, 0.98));
+}
+.mythic-cta.tour-cta {
+  background: linear-gradient(180deg, rgba(44, 34, 24, 0.92), rgba(22, 17, 13, 0.96));
+}
+.mythic-cta.tour-cta:hover {
+  background: linear-gradient(180deg, rgba(62, 48, 32, 0.96), rgba(32, 24, 18, 0.98));
+}
+.mythic-cta.subtle {
+  background: linear-gradient(180deg, rgba(32, 26, 22, 0.88), rgba(18, 15, 12, 0.92));
+}
+.cta-si {
+  font-family: 'Noto Serif Sinhala', serif;
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--brass);
+  letter-spacing: 0.08em;
+}
+.cta-en {
+  font-size: 0.8rem;
+  letter-spacing: 0.18em;
+}
+.title-site-link {
+  display: inline-block;
+  margin-top: 12px;
+  font-family: 'Noto Serif Sinhala', 'Cinzel', serif;
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  color: rgba(241, 232, 214, 0.78);
+  text-decoration: none;
+  border-bottom: 1px solid var(--brass-dim);
+  padding-bottom: 2px;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.95);
+  transition: color 140ms ease, border-color 140ms ease;
+}
+.title-site-link:hover {
+  color: var(--brass);
+  border-color: var(--brass);
+}
+
+/* ============================================================================
+   RESTRAINED AAA IN-GAME HUD (Frameless Lines, Carved Brass, Zero Clutter)
+   ============================================================================ */
+#hud {
+  position: fixed;
+  inset: 0;
+  z-index: 12;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 380ms ease;
+}
+#hud.visible {
+  opacity: 1;
+}
+.hud-interactive {
+  pointer-events: auto;
+}
+
+.hud-top-stack {
+  position: fixed;
+  top: max(12px, env(safe-area-inset-top));
+  left: max(14px, env(safe-area-inset-left));
+  right: max(14px, env(safe-area-inset-right));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.hud-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+/* Frameless Engraved Vitals (No dark box!) */
+.vitals-compact {
+  background: transparent;
+  border: none;
+  padding: 2px 0;
+  width: 118px;
+  flex-shrink: 0;
+  transition: opacity 420ms ease;
+}
+.hero-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 4px;
+}
+.hero-si {
+  font-family: 'Noto Serif Sinhala', serif;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--ivory);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.95);
+}
+.lm-count {
+  font-size: 0.62rem;
+  font-weight: 600;
+  color: var(--brass);
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.95);
+  letter-spacing: 0.06em;
+}
+.bar-track {
+  height: 3px;
+  background: rgba(18, 15, 12, 0.56);
+  border: 0.5px solid rgba(198, 161, 91, 0.35);
+  overflow: hidden;
+  margin-bottom: 3px;
+}
+.bar-track.thin {
+  height: 2px;
+  border-color: rgba(198, 161, 91, 0.25);
+  margin-bottom: 0;
+}
+.bar-fill {
+  height: 100%;
+  width: 100%;
+  transition: width 140ms ease-out;
+}
+.bar-fill.hp {
+  background: var(--vermilion);
+}
+.bar-fill.shakti {
+  background: var(--brass);
+}
+
+/* Frameless Waypoint Compass & Objective (Editorial Linework) */
+.objective-chip {
+  flex: 1;
+  max-width: 290px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: linear-gradient(90deg, rgba(16, 13, 10, 0), rgba(16, 13, 10, 0.42) 20%, rgba(16, 13, 10, 0.42) 80%, rgba(16, 13, 10, 0));
+  border-top: 1px solid var(--brass-faint);
+  border-bottom: 1px solid var(--brass-faint);
+  padding: 4px 12px;
+  transition: opacity 420ms ease;
+}
+.compass-arrow {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  color: var(--brass);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.68rem;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.95);
+  transition: transform 80ms linear;
+}
+.obj-wrap {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.obj-si {
+  font-family: 'Noto Serif Sinhala', serif;
+  font-size: 0.64rem;
+  font-weight: 600;
+  color: var(--brass);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.95);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.obj-en {
+  font-size: 0.64rem;
+  color: var(--ivory);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.95);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Carved Temple Lotus-Diamond Utility Emblems (Free-Form Scalloped Petals, Zero Squares!) */
+.quick-tools {
+  display: flex;
+  gap: 7px;
+  flex-shrink: 0;
+}
+.icon-btn {
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: 0;
+  background: rgba(18, 14, 11, 0.68);
+  color: var(--ivory);
+  font-size: 0.66rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  /* 8-point carved Sinhala Pala-Pethi / Kundirakkam star-petal rosette */
+  clip-path: polygon(50% 0%, 72% 14%, 100% 50%, 72% 86%, 50% 100%, 28% 86%, 0% 50%, 28% 14%);
+  filter: drop-shadow(0 0 1px rgba(198, 161, 91, 0.82)) drop-shadow(0 3px 8px rgba(0, 0, 0, 0.5));
+  transition: background 140ms ease, filter 140ms ease, opacity 240ms ease, transform 120ms ease;
+}
+.icon-btn:active {
+  background: rgba(198, 161, 91, 0.36);
+  transform: scale(0.92);
+}
+.icon-btn.active {
+  background: rgba(56, 90, 79, 0.88);
+  filter: drop-shadow(0 0 1.3px rgba(236, 204, 134, 0.95)) drop-shadow(0 3px 8px rgba(0, 0, 0, 0.5));
+}
+.icon-btn.exit-btn:hover {
+  background: rgba(148, 48, 32, 0.85);
+}
+
+.settings-row {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+  margin-bottom: 8px;
+}
+.setting-chip {
+  flex: 1;
+  padding: 7px 6px;
+  border-radius: 2px;
+  border: 1px solid var(--brass-dim);
+  background: rgba(28, 23, 19, 0.9);
+  color: var(--ivory);
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
+.setting-chip.muted {
+  opacity: 0.44;
+}
+
+/* Stacked Top Banners */
+.hud-banners {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+
+#boss-bar {
+  display: none;
+  width: min(82vw, 350px);
+  padding: 4px 0;
+}
+#boss-bar.visible {
+  display: block;
+}
+.boss-title {
+  text-align: center;
+  font-family: 'Noto Serif Sinhala', 'Cinzel', serif;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--ivory);
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.95);
+  letter-spacing: 0.12em;
+  margin-bottom: 4px;
+}
+.boss-track {
+  height: 5px;
+  background: rgba(16, 13, 10, 0.75);
+  border: 1px solid var(--brass-dim);
+  overflow: hidden;
+}
+#boss-fill {
+  width: 100%;
+  height: 100%;
+  background: #a83c2a;
+  transition: width 120ms ease-out;
+}
+
+/* Frameless Floating Whisper Text */
+#whisper-box {
+  display: none;
+  max-width: min(86vw, 440px);
+  padding: 2px 10px;
+  text-align: center;
+  pointer-events: none;
+  text-shadow:
+    0 1px 4px rgba(0, 0, 0, 0.95),
+    0 2px 14px rgba(0, 0, 0, 0.9);
+}
+#whisper-box.visible {
+  display: block;
+  animation: fadeSlideIn 260ms ease-out;
+}
+@keyframes fadeSlideIn {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.w-si {
+  font-family: 'Noto Serif Sinhala', serif;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--brass);
+}
+.w-en {
+  font-size: 0.75rem;
+  color: var(--ivory);
+  margin-top: 2px;
+  line-height: 1.38;
+}
+
+/* ============================================================================
+   HANDCRAFTED CARTOGRAPHIC MINI LIVE MAP (Antique Brass Medallion — Tap to Expand)
+   ============================================================================ */
+.minimap-wrap {
+  position: fixed;
+  top: max(54px, calc(env(safe-area-inset-top) + 46px));
+  right: max(14px, env(safe-area-inset-right));
+  width: 102px;
+  height: 102px;
+  border-radius: 50%;
+  border: 1.25px solid rgba(198, 161, 91, 0.72);
+  outline: 1px solid rgba(198, 161, 91, 0.22);
+  outline-offset: -4px;
+  background: rgba(12, 22, 28, 0.88);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.48);
+  overflow: hidden;
+  cursor: pointer;
+  z-index: 15;
+  transition: width 220ms ease, height 220ms ease, border-radius 220ms ease, opacity 360ms ease;
+}
+.minimap-wrap.expanded {
+  width: 224px;
+  height: 224px;
+  border-radius: 6px;
+  border-color: var(--brass);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.72);
+}
+#minimap-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.minimap-hint {
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 0.44rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: rgba(241, 232, 214, 0.78);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
+  pointer-events: none;
+}
+.minimap-wrap.expanded .minimap-hint {
+  display: none;
+}
+
+/* ============================================================================
+   SANDAKADA LOTUS COMPASS THUMBSTICK & SLIM FLIGHT SPEED GAUGE
+   ============================================================================ */
+#joy-base {
+  position: fixed;
+  left: max(18px, calc(env(safe-area-inset-left) + 14px));
+  bottom: max(18px, calc(env(safe-area-inset-bottom) + 14px));
+  width: 102px;
+  height: 102px;
+  border: none;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.24;
+  transition: opacity 220ms ease, transform 150ms ease;
+}
+.joy-lotus-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  color: var(--brass);
+  pointer-events: none;
+  filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.85));
+}
+#joy-base.active {
+  bottom: auto;
+  margin-left: -51px;
+  margin-top: -51px;
+  opacity: 0.88;
+}
+#joy-base.running .joy-lotus-svg {
+  color: var(--ivory);
+}
+#joy-knob {
+  width: 34px;
+  height: 34px;
+  background: linear-gradient(135deg, #e0bd72, #9e7532);
+  clip-path: polygon(50% 0%, 78% 22%, 100% 50%, 78% 78%, 50% 100%, 22% 78%, 0% 50%, 22% 22%);
+  filter: drop-shadow(0 0 1px rgba(244, 234, 210, 0.95)) drop-shadow(0 3px 6px rgba(0, 0, 0, 0.6));
+}
+
+/* Minimal Vertical Flight Throttle Gauge */
+.throttle-box {
+  position: fixed;
+  left: max(12px, calc(env(safe-area-inset-left) + 10px));
+  bottom: max(128px, calc(env(safe-area-inset-bottom) + 124px));
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 7px 5px;
+  border-radius: 2px;
+  background: rgba(16, 13, 10, 0.42);
+  border: 1px solid var(--brass-dim);
+  opacity: 0.62;
+  transition: opacity 220ms ease;
+}
+.throttle-box:active,
+.throttle-box:hover {
+  opacity: 0.96;
+}
+body.flying .throttle-box {
+  display: flex;
+}
+.th-lbl {
+  font-size: 0.45rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--brass);
+}
+.th-speed {
+  font-size: 0.52rem;
+  font-weight: 600;
+  color: var(--ivory);
+  font-variant-numeric: tabular-nums;
+}
+#throttle-slider {
+  writing-mode: vertical-lr;
+  direction: rtl;
+  width: 18px;
+  height: 82px;
+  accent-color: var(--brass);
+  cursor: pointer;
+}
+
+/* ============================================================================
+   SCULPTED PUSKOLA PALM-LEAF INTERACTION RIBBONS (Free-Form Pointed Scrolls!)
+   ============================================================================ */
+.context-dock {
+  position: fixed;
+  left: 50%;
+  bottom: max(20px, calc(env(safe-area-inset-bottom) + 16px));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  max-width: calc(100vw - 320px);
+  pointer-events: none;
+  transition: opacity 360ms ease;
+}
+
+.ctx-pill {
+  position: relative;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 22px;
+  border: none;
+  border-radius: 0;
+  color: var(--ivory);
+  font-family: 'Noto Serif Sinhala', 'Cinzel', sans-serif;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+  cursor: pointer;
+  /* Tapered Sri Lankan Puskola ola-leaf scroll banner with pointed tips! */
+  clip-path: polygon(12px 0%, calc(100% - 12px) 0%, 100% 50%, calc(100% - 12px) 100%, 12px 100%, 0% 50%);
+  filter: drop-shadow(0 0 1px rgba(198, 161, 91, 0.88)) drop-shadow(0 5px 14px rgba(0, 0, 0, 0.55));
+  transition: background 140ms ease, filter 140ms ease, transform 120ms ease;
+}
+.ctx-pill.visible {
+  display: inline-flex;
+  animation: popPrompt 180ms ease-out;
+}
+@keyframes popPrompt {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.ctx-pill:active {
+  transform: scale(0.95);
+}
+.pill-svg {
+  width: 14px;
+  height: 14px;
+  color: var(--brass);
+  flex-shrink: 0;
+}
+
+.greet-pill {
+  background: linear-gradient(180deg, rgba(32, 25, 18, 0.9), rgba(18, 14, 10, 0.94));
+}
+
+.monara-pill {
+  background: linear-gradient(180deg, rgba(34, 56, 48, 0.9), rgba(20, 34, 30, 0.94));
+  font-family: 'Cinzel', Georgia, serif;
+  letter-spacing: 0.14em;
+}
+
+/* ============================================================================
+   FREE-FORM SRI LANKAN CULTURAL ACTION CLUSTER (Lotus, Bo-Leaf, Plume, Flame!)
+   Zero basic circles or rectangles — hand-carved Kandyan brass & lacquer shapes!
+   ============================================================================ */
+.action-cluster {
+  position: fixed;
+  right: max(12px, env(safe-area-inset-right));
+  bottom: max(12px, env(safe-area-inset-bottom));
+  width: 168px;
+  height: 164px;
+  transition: opacity 420ms ease;
+}
+
+.action-orb {
+  position: absolute;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ivory);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  cursor: pointer;
+  padding: 0;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.58));
+  transition: transform 130ms ease, filter 150ms ease, opacity 280ms ease;
+  touch-action: none;
+}
+.action-orb .btn-shape {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+}
+.action-orb .shape-fill {
+  fill: rgba(18, 14, 11, 0.62);
+  stroke: rgba(206, 168, 96, 0.82);
+  stroke-width: 2.4;
+  transition: fill 140ms ease, stroke 140ms ease;
+}
+.action-orb .shape-inner {
+  fill: none;
+  stroke: rgba(206, 168, 96, 0.32);
+  stroke-width: 1.2;
+}
+.action-orb .orb-svg,
+.action-orb .orb-text {
+  position: relative;
+  z-index: 1;
+}
+.action-orb.pressed {
+  transform: scale(0.88);
+}
+.action-orb.pressed .shape-fill {
+  fill: rgba(198, 161, 91, 0.48);
+  stroke: var(--ivory);
+}
+
+.orb-svg {
+  width: 16px;
+  height: 16px;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.85));
+}
+.fly-icon {
+  display: none;
+}
+body.flying .foot-icon {
+  display: none;
+}
+body.flying .fly-icon {
+  display: block;
+}
+
+.orb-text {
+  font-family: 'Cinzel', 'Inter', sans-serif;
+  font-size: 0.42rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--ivory);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
+}
+
+/* Primary: Carved 8-Petal Nelum Sacred Lotus Shield (STRIKE / FIRE) */
+.orb-primary {
+  width: 72px;
+  height: 72px;
+  right: 0;
+  bottom: 0;
+}
+.orb-primary .shape-fill {
+  fill: rgba(138, 42, 26, 0.78);
+  stroke: rgba(226, 188, 114, 0.94);
+  stroke-width: 2.6;
+}
+.orb-primary .orb-svg {
+  width: 20px;
+  height: 20px;
+}
+body.flying .orb-primary .shape-fill {
+  fill: rgba(154, 104, 30, 0.78);
+}
+
+/* JUMP / UP: Sacred Pointed Bo-Leaf (බෝ පත්‍රය) */
+.orb-jump {
+  width: 54px;
+  height: 58px;
+  right: 78px;
+  bottom: 4px;
+  padding-top: 6px;
+}
+.orb-jump .shape-fill {
+  fill: rgba(24, 34, 28, 0.72);
+}
+
+/* DASH / RUN / BOOST: Swept Liyawela Peacock-Plume Leaf */
+.orb-dash {
+  width: 56px;
+  height: 54px;
+  right: 102px;
+  bottom: 66px;
+}
+.orb-dash .shape-fill {
+  fill: rgba(22, 32, 36, 0.72);
+}
+
+/* SURGE / DOWN: Sculpted Pahana Flame-Crest Drop */
+.orb-surge {
+  width: 56px;
+  height: 58px;
+  right: 10px;
+  bottom: 84px;
+  opacity: 0.62;
+  padding-top: 4px;
+}
+.orb-surge.ready {
+  opacity: 0.96;
+}
+.orb-surge.ready .shape-fill {
+  fill: rgba(146, 102, 30, 0.74);
+  stroke: rgba(240, 206, 130, 0.96);
+}
+.orb-surge.hurl .shape-fill {
+  stroke: var(--ivory);
+}
+.orb-surge.hurl {
+  animation: pulseBrass 0.7s infinite alternate;
+}
+
+@keyframes pulseBrass {
+  from { transform: scale(1); }
+  to { transform: scale(1.07); }
+}
+
+/* CHILL ROAM ON FOOT: Keep only Bo-Leaf JUMP & Peacock-Plume RUN */
+body.chill-mode:not(.flying) .orb-primary,
+body.chill-mode:not(.flying) .orb-surge {
+  display: none;
+}
+body.chill-mode:not(.flying) .orb-jump {
+  right: 2px;
+  bottom: 2px;
+  width: 60px;
+  height: 64px;
+}
+body.chill-mode:not(.flying) .orb-dash {
+  right: 68px;
+  bottom: 4px;
+  width: 62px;
+  height: 58px;
+}
+
+/* IDLE SCENIC AUTO-DIM */
+body.hud-dim .vitals-compact,
+body.hud-dim .objective-chip,
+body.hud-dim .action-cluster,
+body.hud-dim .throttle-box,
+body.hud-dim .minimap-wrap:not(.expanded) {
+  opacity: 0.42;
+}
+
+/* ONE-TAP CLEAN SCENIC VIEW */
+body.clean-view .vitals-compact,
+body.clean-view .objective-chip,
+body.clean-view .hud-banners,
+body.clean-view #joy-base,
+body.clean-view .throttle-box,
+body.clean-view .minimap-wrap,
+body.clean-view .context-dock,
+body.clean-view .action-cluster,
+body.clean-view #npc-chat-card,
+body.clean-view #tour-dock,
+body.clean-view #btn-pause,
+body.clean-view #btn-exit-hud {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+body.clean-view #btn-clean-view {
+  opacity: 0.45;
+}
+
+/* ============================================================================
+   PUSKOLA MANUSCRIPT / INSCRIPTION FOLIO CARDS (NPC Chat & Auto Tour)
+   ============================================================================ */
+.npc-chat-card,
+.tour-dock {
+  position: fixed;
+  left: 50%;
+  bottom: max(18px, calc(env(safe-area-inset-bottom) + 14px));
+  transform: translateX(-50%);
+  width: min(92vw, 396px);
+  padding: 13px 16px;
+  border-radius: 2px;
+  background: rgba(18, 15, 12, 0.9);
+  border: 1px solid rgba(198, 161, 91, 0.56);
+  outline: 1px solid rgba(198, 161, 91, 0.16);
+  outline-offset: -5px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.62);
+  display: none;
+  flex-direction: column;
+  gap: 7px;
+  z-index: 18;
+}
+.npc-chat-card.visible,
+.tour-dock.visible {
+  display: flex;
+  animation: popPrompt 200ms ease-out;
+}
+.chat-head,
+.tour-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--brass-faint);
+}
+.chat-si,
+.tour-si {
+  font-family: 'Noto Serif Sinhala', serif;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--brass);
+}
+.chat-en,
+.tour-stop {
+  font-size: 0.6rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  color: var(--ivory-muted);
+  text-transform: uppercase;
+}
+.chat-idx {
+  font-size: 0.62rem;
+  font-weight: 600;
+  color: var(--brass);
+  font-variant-numeric: tabular-nums;
+}
+.tour-title {
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 0.94rem;
+  font-weight: 600;
+  color: var(--ivory);
+  letter-spacing: 0.08em;
+}
+.chat-body,
+.tour-fact {
+  font-size: 0.76rem;
+  line-height: 1.48;
+  color: rgba(241, 232, 214, 0.9);
+}
+.chat-actions,
+.tour-actions {
+  display: flex;
+  gap: 7px;
+  margin-top: 3px;
+}
+.chat-btn,
+.tour-btn {
+  flex: 1;
+  padding: 7px 14px;
+  border: none;
+  border-radius: 0;
+  background: rgba(32, 26, 20, 0.92);
+  color: var(--ivory);
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 0.64rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  cursor: pointer;
+  clip-path: polygon(9px 0%, calc(100% - 9px) 0%, 100% 50%, calc(100% - 9px) 100%, 9px 100%, 0% 50%);
+  filter: drop-shadow(0 0 1px rgba(198, 161, 91, 0.72));
+}
+.chat-btn.primary,
+.tour-btn.gold {
+  background: rgba(148, 48, 32, 0.92);
+}
+.tour-btn.emerald {
+  background: rgba(36, 58, 50, 0.94);
+}
+
+/* During Auto Tour: open unobstructed vista */
+body.tour-mode #joy-base,
+body.tour-mode .throttle-box,
+body.tour-mode .action-cluster,
+body.tour-mode .context-dock,
+body.tour-mode .vitals-compact,
+body.tour-mode .objective-chip {
+  display: none !important;
+}
+
+/* OVERLAY MODALS (Pause & Victory) */
+.overlay-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(10, 8, 6, 0.72);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 280ms ease, visibility 280ms ease;
+}
+.overlay-modal.visible {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+.modal-card h2 {
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: var(--ivory);
+  letter-spacing: 0.2em;
+  margin-bottom: 10px;
+}
+.modal-card p {
+  font-size: 0.84rem;
+  line-height: 1.55;
+  color: var(--ivory-muted);
+  margin-bottom: 16px;
+}
+.victory-btns {
+  display: flex;
+  gap: 8px;
+}
+.modal-card.compact {
+  max-width: 310px;
+}
+.pause-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+/* ============================================================================
+   RESPONSIVE ANTI-OVERLAP RULES (Phone Portrait, Phone Landscape, Small Screens)
+   ============================================================================ */
+@media (max-width: 659px) {
+  .hud-top {
+    flex-wrap: wrap;
+    row-gap: 5px;
+  }
+  .vitals-compact {
+    width: 106px;
+  }
+  .icon-btn {
+    width: 30px;
+    height: 30px;
+  }
+  .objective-chip {
+    order: 3;
+    flex: 1 0 100%;
+    max-width: none;
+    padding: 3px 10px;
+  }
+  .context-dock {
+    bottom: max(174px, calc(env(safe-area-inset-bottom) + 168px));
+    max-width: calc(100vw - 24px);
+    flex-wrap: wrap;
+  }
+  .npc-chat-card {
+    bottom: max(164px, calc(env(safe-area-inset-bottom) + 158px));
+  }
+  .minimap-wrap {
+    top: max(164px, calc(env(safe-area-inset-top) + 158px));
+    right: max(10px, env(safe-area-inset-right));
+    width: 78px;
+    height: 78px;
+  }
+  .minimap-wrap.expanded {
+    width: 210px;
+    height: 210px;
+  }
+}
+
+@media (max-width: 420px) {
+  #joy-base {
+    width: 88px;
+    height: 88px;
+    left: max(12px, calc(env(safe-area-inset-left) + 10px));
+    bottom: max(12px, calc(env(safe-area-inset-bottom) + 10px));
+  }
+  #joy-base.active {
+    margin-left: -44px;
+    margin-top: -44px;
+  }
+  #joy-knob {
+    width: 32px;
+    height: 32px;
+  }
+  .throttle-box {
+    left: max(10px, calc(env(safe-area-inset-left) + 8px));
+    bottom: max(112px, calc(env(safe-area-inset-bottom) + 108px));
+  }
+  .action-cluster {
+    transform: scale(0.9);
+    transform-origin: bottom right;
+    right: max(8px, env(safe-area-inset-right));
+    bottom: max(10px, env(safe-area-inset-bottom));
+  }
+  .context-dock {
+    bottom: max(160px, calc(env(safe-area-inset-bottom) + 154px));
+  }
+}
+
+@media (max-width: 359px) {
+  .title-actions {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-height: 480px) {
+  #title-screen {
+    padding: 8px 16px max(10px, env(safe-area-inset-bottom));
+  }
+  .title-card,
+  .modal-card {
+    padding: 10px 16px;
+    max-width: 440px;
+  }
+  .pause-actions {
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .title-card h1 {
+    font-size: 1.55rem;
+  }
+  .subtitle {
+    margin: 2px 0 6px;
+    font-size: 0.76rem;
+  }
+  .tagline {
+    font-size: 0.76rem;
+    line-height: 1.35;
+    margin-bottom: 10px;
+  }
+  .mythic-cta {
+    padding: 8px 12px;
+  }
+  .mandala-wrap {
+    width: 86px;
+    height: 86px;
+    margin-bottom: 10px;
+  }
+  .mandala-inner {
+    width: 54px;
+    height: 54px;
+  }
+  .load-en {
+    font-size: 1.2rem;
+    margin-bottom: 12px;
+  }
+  .hud-top-stack {
+    top: max(6px, env(safe-area-inset-top));
+    gap: 5px;
+  }
+  .vitals-compact {
+    width: 102px;
+  }
+  .icon-btn {
+    width: 30px;
+    height: 30px;
+  }
+  #joy-base {
+    width: 84px;
+    height: 84px;
+    left: max(14px, calc(env(safe-area-inset-left) + 10px));
+    bottom: max(12px, calc(env(safe-area-inset-bottom) + 8px));
+  }
+  #joy-base.active {
+    margin-left: -42px;
+    margin-top: -42px;
+  }
+  #joy-knob {
+    width: 30px;
+    height: 30px;
+  }
+  .throttle-box {
+    bottom: max(106px, calc(env(safe-area-inset-bottom) + 102px));
+    padding: 6px 5px;
+    gap: 3px;
+  }
+  #throttle-slider {
+    height: 62px;
+  }
+  .action-cluster {
+    transform: scale(0.82);
+    transform-origin: bottom right;
+    bottom: max(10px, env(safe-area-inset-bottom));
+  }
+  .context-dock {
+    bottom: max(14px, env(safe-area-inset-bottom));
+    max-width: calc(100vw - 320px);
+  }
+  .minimap-wrap {
+    top: max(44px, calc(env(safe-area-inset-top) + 40px));
+    right: max(12px, env(safe-area-inset-right));
+    width: 72px;
+    height: 72px;
+  }
+  .minimap-wrap.expanded {
+    width: 176px;
+    height: 176px;
+  }
+  .ctx-pill {
+    padding: 6px 12px;
+    font-size: 0.66rem;
+  }
+}

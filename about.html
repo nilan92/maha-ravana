@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>MAHA RAVANA (මහා රාවණ) — Free 3D Sri Lankan Open-World Adventure Game</title>
+    <meta
+      name="description"
+      content="Play MAHA RAVANA free in your mobile or desktop browser. Climb Sigiriya Lion Rock, hike all 4 stages of Sri Pada, explore Ravana Cave, and soar across 10 iconic Sri Lankan landmarks aboard the legendary Dandu Monara."
+    />
+    <meta
+      name="keywords"
+      content="Maha Ravana game, Sri Lanka 3D browser game, Heladiva, Sigiriya game, Dandu Monara, Sri Pada climb, Ravana Cave, Ravana Falls, Sri Lankan folklore game, Three.js open world"
+    />
+    <meta name="theme-color" content="#110e0b" />
+    <meta name="robots" content="index, follow" />
+
+    <!-- Open Graph / Social Sharing SEO -->
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="MAHA RAVANA (මහා රාවණ) — Explore Heladiva in 3D" />
+    <meta
+      property="og:description"
+      content="Ascend Sigiriya, awaken the mechanical Dandu Monara, and explore 10 sacred Sri Lankan landmarks in a lightweight 60 FPS browser adventure."
+    />
+    <meta property="og:image" content="./textures/sigiriya_rock.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="MAHA RAVANA — 3D Sri Lankan Folklore Adventure" />
+    <meta
+      name="twitter:description"
+      content="Zero download. Play on phone or desktop: Sigiriya, Sri Pada 4-stage climb, Ravana Cave, Galle Beach, Nine Arch Bridge, and Kandy."
+    />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Inter:wght@400;500;600;700&family=Noto+Serif+Sinhala:wght@500;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./src/site.css" />
+
+    <!-- Structured Data (JSON-LD VideoGame Schema for Search Engines) -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "VideoGame",
+        "name": "MAHA RAVANA — Chronicles of Heladiva",
+        "alternateName": "මහා රාවණ — හෙළදිව",
+        "description": "A lightweight, phone-playable 3D open-world action-adventure rooted in Sri Lankan oral folklore featuring Sigiriya, the Dandu Monara flying craft, Sri Pada 4-stage pilgrimage climb, and 10 iconic Sri Lankan landmarks.",
+        "genre": ["Action-Adventure", "Open World", "Cultural Exploration"],
+        "gamePlatform": ["Web Browser", "Mobile Web", "Desktop Web"],
+        "applicationCategory": "Game",
+        "operatingSystem": "Any (iOS, Android, macOS, Windows, Linux)",
+        "inLanguage": ["en", "si"],
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <!-- Subtle Top Navigation -->
+    <header class="site-nav">
+      <a class="brand" href="#top" aria-label="Maha Ravana Home">
+        <span class="brand-si">මහා රාවණ</span>
+        <span class="brand-en">MAHA RAVANA</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#story">Story</a>
+        <a href="#landmarks">10 Landmarks</a>
+        <a href="#features">Experience</a>
+        <a href="#faq">FAQ</a>
+        <a class="nav-play" href="./index.html">PLAY NOW ▸</a>
+      </nav>
+    </header>
+
+    <!-- ANIMATED LOW-CPU HERO SECTION (Pure GPU-Composited CSS Layers) -->
+    <section id="top" class="hero">
+      <!-- Floating Golden Pahana Embers (Pure CSS — Zero Canvas Overhead) -->
+      <div class="embers" aria-hidden="true">
+        <span></span><span></span><span></span><span></span>
+        <span></span><span></span><span></span><span></span>
+      </div>
+
+      <!-- Slow-Drifting Mist Ribbons -->
+      <div class="mist mist-1" aria-hidden="true"></div>
+      <div class="mist mist-2" aria-hidden="true"></div>
+
+      <!-- Rotating Solar Lotus Mandala Watermark -->
+      <svg class="hero-mandala" viewBox="0 0 220 220" fill="none" aria-hidden="true">
+        <circle cx="110" cy="110" r="102" stroke="url(#brassG)" stroke-width="0.9" stroke-dasharray="6 8" opacity="0.45" />
+        <circle cx="110" cy="110" r="84" stroke="url(#brassG)" stroke-width="1.2" stroke-dasharray="20 10 4 10" opacity="0.55" />
+        <g fill="url(#brassG)" opacity="0.22">
+          <path d="M110 18 C118 46 118 68 110 86 C102 68 102 46 110 18Z" />
+          <path d="M110 202 C118 174 118 152 110 134 C102 152 102 174 110 202Z" />
+          <path d="M18 110 C46 102 68 102 86 110 C68 118 46 118 18 110Z" />
+          <path d="M202 110 C174 102 152 102 134 110 C152 118 174 118 202 110Z" />
+          <path d="M45 45 C68 62 82 76 92 92 C76 82 62 68 45 45Z" />
+          <path d="M175 175 C152 158 138 144 128 128 C144 138 158 152 175 175Z" />
+          <path d="M175 45 C158 68 144 82 128 92 C138 76 152 62 175 45Z" />
+          <path d="M45 175 C62 152 76 138 92 128 C82 144 68 158 45 175Z" />
+        </g>
+        <defs>
+          <linearGradient id="brassG" x1="0" y1="0" x2="220" y2="220">
+            <stop offset="0%" stop-color="#fff2c2" />
+            <stop offset="50%" stop-color="#c6a15b" />
+            <stop offset="100%" stop-color="#8b5a22" />
+          </linearGradient>
+        </defs>
+      </svg>
+
+      <div class="hero-content">
+        <p class="eyebrow">හෙළදිව කතාන්දරය • SRI LANKAN FOLKLORE IN 3D</p>
+        <h1>MAHA RAVANA</h1>
+        <p class="hero-si">මහා රාවණ • දඬු මොනරය සහ හෙළදිව</p>
+        <p class="hero-lead">
+          Step into ancient Heladiva directly in your browser. Lift the Shadow Seal atop Sigiriya, take flight in the
+          legendary <strong>Dandu Monara</strong>, hike all four stages of <strong>Sri Pada</strong>, and wander ten living
+          Sri Lankan landmarks—at 60 FPS with zero download.
+        </p>
+
+        <div class="hero-actions">
+          <a class="puskola-btn primary" href="./index.html">
+            <span class="btn-si">ක්‍රීඩා කරන්න</span>
+            <span class="btn-en">PLAY FREE IN BROWSER</span>
+          </a>
+          <a class="puskola-btn secondary" href="#story">
+            <span class="btn-si">කතාව කියවන්න</span>
+            <span class="btn-en">EXPLORE THE LEGEND</span>
+          </a>
+        </div>
+
+        <ul class="stat-strip" aria-label="Game highlights">
+          <li><strong>10</strong><span>Sri Lankan Wonders</span></li>
+          <li><strong>4-Stage</strong><span>Walkable Sri Pada Climb</span></li>
+          <li><strong>0 MB</strong><span>Install Required</span></li>
+          <li><strong>60 FPS</strong><span>Phone &amp; Desktop</span></li>
+        </ul>
+      </div>
+
+      <!-- Lightweight Layered SVG Horizon Silhouette: Sigiriya Lion Rock + Sri Pada Peak + Palms -->
+      <svg class="hero-horizon" viewBox="0 0 1440 240" preserveAspectRatio="none" aria-hidden="true">
+        <path
+          class="ridge-far"
+          d="M0,210 L140,170 L280,105 L360,105 L450,185 L620,168 L760,126 L920,174 L1110,72 L1220,178 L1440,150 L1440,240 L0,240 Z"
+        />
+        <path
+          class="ridge-mid"
+          d="M0,224 L190,192 L410,206 L580,144 L615,82 L755,82 L788,144 L960,198 L1190,178 L1440,206 L1440,240 L0,240 Z"
+        />
+        <path
+          class="ridge-near"
+          d="M0,240 L0,218 Q360,192 720,214 T1440,204 L1440,240 Z"
+        />
+      </svg>
+    </section>
+
+    <main>
+      <!-- STORY CHRONICLE: THREE ACTS OF HELADIVA -->
+      <section id="story" class="section">
+        <div class="container">
+          <div class="section-head reveal">
+            <span class="kicker">පුස්කොළ කතාව • THE CHRONICLE</span>
+            <h2>Three Acts of an Ancient Island</h2>
+            <p>
+              Rooted in Sri Lankan oral heritage (<em>හෙළදිව</em>), follow Maha Ravana as scholar-king, sky-architect, and
+              guardian of Lanka—or switch into serene <strong>Chill Roam</strong> and <strong>Auto Fun Tour</strong>
+              anytime.
+            </p>
+          </div>
+
+          <div class="story-grid">
+            <article class="folio-card reveal">
+              <div class="card-num">ACT I • පළමු පියවර</div>
+              <h3>The Water Gardens of Sigiriya</h3>
+              <p>
+                Awaken among 5th-century symmetrical lotus pools, moonstones (<em>Sandakada Pahana</em>), and whispering
+                Araliya blossoms. Shatter the Shadow Seal with your curved royal <em>Kastane</em> blade and telekinetic
+                <em>Ravana Surge</em>.
+              </p>
+            </article>
+
+            <article class="folio-card reveal" style="--delay: 90ms">
+              <div class="card-num">ACT II • දෙවන පියවර</div>
+              <h3>Ascent of the Giant Lion Paws</h3>
+              <p>
+                Climb the grand granite staircase past the gleaming Mirror Wall (<em>Katapath Pawura</em>) and towering
+                brick Lion Paws to reclaim the sunlit summit sanctuary high above the emerald rainforest canopy.
+              </p>
+            </article>
+
+            <article class="folio-card reveal" style="--delay: 180ms">
+              <div class="card-num">ACT III • තෙවන පියවර</div>
+              <h3>Wings of the Dandu Monara</h3>
+              <p>
+                Board Maha Ravana’s teak-and-brass mechanical peacock sky craft. Disperse the Shadow Tempest—or glide
+                freely across ten handcrafted Sri Lankan landmarks, landing anywhere to walk, wade, and explore.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- 10 PLAYABLE SRI LANKAN LANDMARKS -->
+      <section id="landmarks" class="section section-alt">
+        <div class="container">
+          <div class="section-head reveal">
+            <span class="kicker">හෙළදිව ස්ථාන 10 • OPEN-WORLD ATLAS</span>
+            <h2>Ten Handcrafted Sri Lankan Landmarks</h2>
+            <p>
+              Fly seamlessly between misty central highlands, ancient sacred cities, and turquoise southern bays—or tap
+              <strong>Auto Fun Tour</strong> for a guided aerial showcase with instant landing at every stop.
+            </p>
+          </div>
+
+          <div class="landmark-grid">
+            <article class="lm-card reveal">
+              <span class="lm-si">සීගිරිය</span>
+              <h3>Sigiriya Lion Rock</h3>
+              <p>5th-century sky fortress with hydraulic Water Gardens, Lion Paws gate, Mirror Wall, and summit launch pad.</p>
+            </article>
+            <article class="lm-card reveal">
+              <span class="lm-si">ශ්‍රී පාදය</span>
+              <h3>Sri Pada • 4-Stage Climb</h3>
+              <p>Walk all four iconic stages—Makara Thorana, Seetha Gangula, Indikatupana, and Mahagiridamba—up to the summit bell.</p>
+            </article>
+            <article class="lm-card reveal">
+              <span class="lm-si">රාවණ ඇල්ල සහ ගුහාව</span>
+              <h3>Ravana Falls &amp; Natural Cave</h3>
+              <p>Multi-stream cascading highland waterfall beside a sculpted, torch-lit Ella cavern you can walk deep inside.</p>
+            </article>
+            <article class="lm-card reveal">
+              <span class="lm-si">ගාලු කොටුව සහ වෙරළ</span>
+              <h3>Galle Fort &amp; Golden Beach</h3>
+              <p>UNESCO sea ramparts, white Lighthouse, wooden <em>Oruwa</em> boats, stilt fishermen, and walkable turquoise shallows.</p>
+            </article>
+            <article class="lm-card reveal">
+              <span class="lm-si">ශ්‍රී දළදා මාලිගාව</span>
+              <h3>Temple of the Tooth • Kandy</h3>
+              <p>Octagonal <em>Patthirippuwa</em> pavilion and golden shrine reflected across serene Kandy Lake.</p>
+            </article>
+            <article class="lm-card reveal">
+              <span class="lm-si">ආරුක්කු නවයේ පාලම</span>
+              <h3>Nine Arch Bridge • Ella</h3>
+              <p>Classic stone hill-country viaduct framed by emerald tea hills and a moving blue-and-red Ella train.</p>
+            </article>
+            <article class="lm-card reveal">
+              <span class="lm-si">රුවන්වැලිසෑය</span>
+              <h3>Ruwanwelisaya &amp; Sri Maha Bodhi</h3>
+              <p>Anuradhapura’s snow-white bubble stupa encircled by its Elephant Wall beside the sacred Bo tree.</p>
+            </article>
+            <article class="lm-card reveal">
+              <span class="lm-si">රන්ගිරි දඹුල්ල</span>
+              <h3>Dambulla Golden Rock Temple</h3>
+              <p>Colossal granite cave overhang with white colonnaded veranda and gleaming golden temple pavilion.</p>
+            </article>
+            <article class="lm-card reveal">
+              <span class="lm-si">පිදුරංගල</span>
+              <h3>Pidurangala Sky Peak</h3>
+              <p>Ancient rock-shelter sanctuary and oil-lit hilltop terrace gazing directly across at Sigiriya.</p>
+            </article>
+            <article class="lm-card reveal">
+              <span class="lm-si">කෝණේශ්වරම්</span>
+              <h3>Koneswaram &amp; Swami Rock</h3>
+              <p>Vivid tiered Gopuram temple perched dramatically above sheer Trincomalee eastern sea cliffs.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- CULTURAL DETAILS & LIGHTWEIGHT ENGINEERING -->
+      <section id="features" class="section">
+        <div class="container">
+          <div class="section-head reveal">
+            <span class="kicker">සජීවී සංස්කෘතිය • CRAFTED FOR EVERY SCREEN</span>
+            <h2>Playable Heritage, Zero Bloat</h2>
+          </div>
+
+          <div class="feature-rows">
+            <div class="feature-item reveal">
+              <div class="feat-badge">❖</div>
+              <div>
+                <h3>Living Cultural Mini-Interactions</h3>
+                <p>
+                  Light traditional brass <em>Pahana</em> oil lamps, ring resonant bronze temple bells, float blooming
+                  <em>Nelum</em> lotuses onto lagoons, and chat with witty local potters, sweepers, boat-builders, and
+                  pilgrim guides.
+                </p>
+              </div>
+            </div>
+
+            <div class="feature-item reveal">
+              <div class="feat-badge">❖</div>
+              <div>
+                <h3>Live Cartographic Map &amp; Sculpted Cultural Controls</h3>
+                <p>
+                  Navigate with an expandable antique-brass Heladiva minimap and free-form Kandyan lotus, Bo-leaf, and
+                  Puskola touch controls—plus one-tap Clean View for unobstructed golden-hour screenshots.
+                </p>
+              </div>
+            </div>
+
+            <div class="feature-item reveal">
+              <div class="feat-badge">❖</div>
+              <div>
+                <h3>Engineered for Mobile 60 FPS</h3>
+                <p>
+                  Procedural Web Audio spatial soundscapes (ocean surf, waterfall rush, cave echoes, temple bells),
+                  merged instanced rainforest geometry, and a ~236 KB gzipped engine that boots in seconds on phones.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SEO FAQ SECTION (Native HTML Details — Zero JS Cost) -->
+      <section id="faq" class="section section-alt">
+        <div class="container container-narrow">
+          <div class="section-head reveal">
+            <span class="kicker">ප්‍රශ්න සහ පිළිතුරු • QUESTIONS</span>
+            <h2>Frequently Asked Questions</h2>
+          </div>
+
+          <div class="faq-list reveal">
+            <details open>
+              <summary>Can I play MAHA RAVANA on my phone without downloading an app?</summary>
+              <p>
+                Yes. MAHA RAVANA runs directly inside mobile Safari, Chrome, and desktop browsers with full touch
+                thumbstick, pinch-to-zoom camera, and haptic feedback—zero app store install required.
+              </p>
+            </details>
+            <details>
+              <summary>Is there a peaceful sightseeing mode without combat?</summary>
+              <p>
+                Yes! Choose <strong>Chill Roam</strong> on the title screen to unlock the Dandu Monara immediately and
+                stroll, hike Sri Pada, wade into Galle Beach, or launch the <strong>Auto Fun Tour</strong> across all 10
+                landmarks.
+              </p>
+            </details>
+            <details>
+              <summary>What is the Dandu Monara in Sri Lankan folklore?</summary>
+              <p>
+                In Sri Lankan oral tradition, the <em>Dandu Monara</em> (wooden peacock) is King Ravana’s legendary
+                flying craft—imagined here as a handcrafted teak-and-brass mechanical peacock powered by a glowing
+                <em>Rasadiya</em> core.
+              </p>
+            </details>
+            <details>
+              <summary>Can you really climb Sri Pada on foot in the game?</summary>
+              <p>
+                Yes! Start at the golden Makara Thorana Gate at the eastern base and climb continuously through all four
+                named stages—Makara Thorana, Seetha Gangula, Indikatupana, and Mahagiridamba—right to the summit bell.
+              </p>
+            </details>
+          </div>
+        </div>
+      </section>
+
+      <!-- FINAL CTA -->
+      <section class="final-cta">
+        <div class="container reveal">
+          <span class="kicker">ආයුබෝවන් • AYUBOWAN</span>
+          <h2>Ready to Soar Above Heladiva?</h2>
+          <p>Launch straight into Sigiriya’s sunlit Water Gardens in one tap.</p>
+          <a class="puskola-btn primary" href="./index.html">
+            <span class="btn-si">දැන් ක්‍රීඩා කරන්න</span>
+            <span class="btn-en">LAUNCH 3D GAME ▸</span>
+          </a>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <div>
+          <strong>මහා රාවණ • MAHA RAVANA</strong>
+          <p>An interactive 3D tribute to Sri Lankan folklore, architecture &amp; living heritage.</p>
+        </div>
+        <div class="footer-links">
+          <a href="./index.html">Play Game</a>
+          <a href="#story">Story</a>
+          <a href="#landmarks">Landmarks</a>
+          <a href="#faq">FAQ</a>
+        </div>
+      </div>
+    </footer>
+
+    <script type="module" src="./src/site.js"></script>
+  </body>
+</html>
