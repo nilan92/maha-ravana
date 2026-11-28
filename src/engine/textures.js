@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { attachWaves } from './realism.js';
 
 function makeCanvas(w, h) {
   const c = document.createElement('canvas');
@@ -63,38 +64,113 @@ function heightToNormalCanvas(heightCanvas, strength = 2.4) {
 }
 
 export function createGoldenHourEnvironment(renderer) {
-  // Bright Sunny Tropical Afternoon IBL (makes hammered gold, skin, eyes & lotus ponds gleam vividly!)
+  // Afternoon Heladiva IBL. The sun sits in the same quadrant as the key light
+  // so gold, wet stone, and water pick up one consistent highlight.
   const envScene = new THREE.Scene();
-  const skyGeo = new THREE.SphereGeometry(40, 24, 16);
-  const c = makeCanvas(256, 128);
+  const skyGeo = new THREE.SphereGeometry(40, 32, 20);
+  const c = makeCanvas(512, 256);
   const ctx = c.getContext('2d');
-  const g = ctx.createLinearGradient(0, 0, 0, 128);
-  g.addColorStop(0.0, '#4482d6');
-  g.addColorStop(0.42, '#9ec9f2');
-  g.addColorStop(0.58, '#ffe7b3');
-  g.addColorStop(0.72, '#fff5d6');
-  g.addColorStop(0.84, '#6d9458');
-  g.addColorStop(1.0, '#3a5834');
+  const g = ctx.createLinearGradient(0, 0, 0, 256);
+  g.addColorStop(0.0, '#1d4f92');
+  g.addColorStop(0.28, '#6eabe0');
+  g.addColorStop(0.48, '#f2d7a4');
+  g.addColorStop(0.62, '#fff1cf');
+  g.addColorStop(0.78, '#8aa56a');
+  g.addColorStop(1.0, '#2d4630');
   ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 256, 128);
+  ctx.fillRect(0, 0, 512, 256);
 
-  const sunG = ctx.createRadialGradient(170, 56, 2, 170, 56, 30);
-  sunG.addColorStop(0, 'rgba(255,254,245,1)');
-  sunG.addColorStop(0.4, 'rgba(255,232,165,0.9)');
+  const sunG = ctx.createRadialGradient(360, 92, 2, 360, 92, 78);
+  sunG.addColorStop(0, 'rgba(255,255,246,1)');
+  sunG.addColorStop(0.18, 'rgba(255,236,186,0.95)');
+  sunG.addColorStop(0.55, 'rgba(255,196,120,0.35)');
   sunG.addColorStop(1, 'rgba(255,190,110,0)');
   ctx.fillStyle = sunG;
-  ctx.fillRect(128, 18, 86, 86);
+  ctx.fillRect(240, 10, 220, 180);
 
   const envTex = new THREE.CanvasTexture(c);
   envTex.colorSpace = THREE.SRGBColorSpace;
   envScene.add(new THREE.Mesh(skyGeo, new THREE.MeshBasicMaterial({ map: envTex, side: THREE.BackSide })));
 
+  if (renderer.isWebGPURenderer) {
+    envTex.mapping = THREE.EquirectangularReflectionMapping;
+    skyGeo.dispose();
+    return envTex;
+  }
   const pmrem = new THREE.PMREMGenerator(renderer);
   const rt = pmrem.fromScene(envScene, 0.035);
   envTex.dispose();
   skyGeo.dispose();
   pmrem.dispose();
   return rt.texture;
+}
+
+export function bindPbr(mat, files, repeat, onDone = null, opts = {}) {
+  let left = opts.skipRoughness ? 2 : 3;
+  const done = () => {
+    left -= 1;
+    if (left <= 0 && onDone) onDone();
+  };
+  const loader = new THREE.TextureLoader();
+  const finish = (tex, srgb) => {
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(repeat, repeat);
+    tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    tex.anisotropy = 4;
+    return tex;
+  };
+  loader.load(files.color, (tex) => {
+    mat.map = finish(tex, true);
+    mat.needsUpdate = true;
+    done();
+  }, undefined, done);
+  loader.load(files.normal, (tex) => {
+    mat.normalMap = finish(tex, false);
+    const nScale = opts.normalScale ?? 1;
+    mat.normalScale.set(nScale, nScale);
+    mat.needsUpdate = true;
+    done();
+  }, undefined, done);
+  if (!opts.skipRoughness) {
+    loader.load(files.rough, (tex) => {
+      mat.roughnessMap = finish(tex, false);
+      mat.roughness = 1;
+      mat.needsUpdate = true;
+      done();
+    }, undefined, done);
+  }
+  if (opts.metalness != null) mat.metalness = opts.metalness;
+  if (opts.roughness != null) mat.roughness = opts.roughness;
+  if (opts.normalScale != null) mat.normalScale.set(opts.normalScale, opts.normalScale);
+}
+
+export function loadHeladivaSky(renderer, scene, world) {
+  world.flatEnv = scene.environment;
+  const loader = new THREE.TextureLoader();
+  const adopt = (url, slot) => {
+    loader.load(url, (tex) => {
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.mapping = THREE.EquirectangularReflectionMapping;
+      let env = tex;
+      if (!renderer.isWebGPURenderer) {
+        const pmrem = new THREE.PMREMGenerator(renderer);
+        env = pmrem.fromEquirectangular(tex).texture;
+        tex.dispose();
+        pmrem.dispose();
+      }
+      world[slot] = env;
+      if (world.currentVista && !['moonlit', 'temple'].includes(world.currentVista)) {
+        scene.environment = slot === 'duskEnv' && ['golden', 'sunset', 'village'].includes(world.currentVista)
+          ? env
+          : world.dayEnv || env;
+      } else if (!world.currentVista) {
+        scene.environment = world.dayEnv || env;
+      }
+    });
+  };
+  adopt('/textures/hdri/kiara_1_dawn.jpg', 'dayEnv');
+  adopt('/textures/hdri/spruit_sunrise.jpg', 'duskEnv');
 }
 
 // Loads a lightweight AI-generated photorealistic texture AND computes its tangent-space Normal Map on the fly!
@@ -749,10 +825,13 @@ export function createMaterialLibrary(onTextureProgress = null) {
       color: 0x382822,
       envMapIntensity: 1.15
     }),
-    royalSilk: new THREE.MeshStandardMaterial({
+    royalSilk: new THREE.MeshPhysicalMaterial({
       map: silkMap,
-      roughness: 0.62,
-      metalness: 0.12,
+      roughness: 0.52,
+      metalness: 0.02,
+      sheen: 0.42,
+      sheenRoughness: 0.46,
+      sheenColor: new THREE.Color(0x7a1838),
       side: THREE.DoubleSide
     }),
     sigiriyaBrick: new THREE.MeshStandardMaterial({
@@ -835,24 +914,37 @@ export function createMaterialLibrary(onTextureProgress = null) {
     })
   };
 
+  attachWaves(lib.pondWater, 0.045);
+
   // Automatically upgrade materials with photorealistic AI textures + generated normal maps from /textures/!
   const aiSpecs = [
     ['/textures/sigiriya_brick.jpg', [lib.sigiriyaBrick], { repeatX: 2, repeatY: 2, normalStrength: 3.0 }],
-    ['/textures/sigiriya_rock.jpg', [lib.sigiriyaRock], { repeatX: 3, repeatY: 2, normalStrength: 3.2 }],
     ['/textures/temple_floor.jpg', [lib.templeFloor], { repeatX: 3, repeatY: 3, normalStrength: 2.2 }],
-    ['/textures/jungle_canopy.jpg', [lib.jungleFloor], { repeatX: 16, repeatY: 16, normalStrength: 1.6 }],
     ['/textures/royal_gold_armor.jpg', [lib.goldArmor, lib.darkArmor], { repeatX: 1, repeatY: 1, normalStrength: 2.6 }],
     ['/textures/royal_silk.jpg', [lib.royalSilk], { repeatX: 1, repeatY: 1, normalStrength: 0 }],
     ['/textures/peacock_feather.jpg', [lib.peacockWing], { repeatX: 1, repeatY: 1, normalStrength: 1.8 }],
     ['/textures/white_stucco.jpg', [lib.whiteStucco], { repeatX: 2, repeatY: 2, normalStrength: 1.6 }]
   ];
+  const pbrSpecs = [
+    [lib.jungleFloor, {
+      color: '/textures/pbr/jungle_soil_color.jpg',
+      normal: '/textures/pbr/jungle_soil_normal.jpg',
+      rough: '/textures/pbr/jungle_soil_rough.jpg'
+    }, 14, { normalScale: 0.65 }],
+    [lib.sigiriyaRock, {
+      color: '/textures/pbr/stone_color.jpg',
+      normal: '/textures/pbr/stone_normal.jpg',
+      rough: '/textures/pbr/stone_rough.jpg'
+    }, 3]
+  ];
   let loadedCount = 0;
-  const totalCount = aiSpecs.length;
+  const totalCount = aiSpecs.length + pbrSpecs.length;
   const markDone = () => {
     loadedCount++;
     if (onTextureProgress) onTextureProgress(loadedCount, totalCount);
   };
   aiSpecs.forEach(([url, matsList, opts]) => applyAITexture(url, matsList, { ...opts, onDone: markDone }));
+  pbrSpecs.forEach(([mat, files, repeat, opts]) => bindPbr(mat, files, repeat, markDone, opts));
 
   return lib;
 }

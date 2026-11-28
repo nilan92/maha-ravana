@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { attachWaves } from '../engine/realism.js';
+import { buildMoonlitTank } from './moonTank.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 // 10 Iconic Detailed Sri Lankan Landmarks across Heladiva (Flyable, Landable, Walkable & Explorable Ravana Cave!)
@@ -42,17 +44,20 @@ export function buildSriLankanLandmarks(world) {
   const whiteLime = mats.whiteStucco;
   const roofClay = new THREE.MeshStandardMaterial({ color: 0xa83c24, roughness: 0.72, metalness: 0.08 });
   const sandMat = new THREE.MeshStandardMaterial({ map: sandTex, color: 0xf4dca8, roughness: 0.88 });
-  const wetSandMat = new THREE.MeshStandardMaterial({ map: sandTex, color: 0xb68a4c, roughness: 0.36, metalness: 0.16 });
+  const wetSandMat = new THREE.MeshStandardMaterial({ map: sandTex, color: 0xc8a06a, roughness: 0.36, metalness: 0.16 });
+  world.beachMats = [sandMat, wetSandMat];
   const thatchMat = new THREE.MeshStandardMaterial({ color: 0x9b6e35, roughness: 0.88 });
   const tropicalSeaMat = new THREE.MeshStandardMaterial({
-    color: 0x199eb8,
-    emissive: 0x062f3d,
-    emissiveIntensity: 0.35,
+    color: 0x147f98,
+    emissive: 0x042430,
+    emissiveIntensity: 0.22,
     normalMap: mats.waterNormal,
-    normalScale: new THREE.Vector2(0.7, 0.7),
-    roughness: 0.16,
-    metalness: 0.22
+    normalScale: new THREE.Vector2(0.85, 0.85),
+    roughness: 0.1,
+    metalness: 0.38,
+    envMapIntensity: 1.45
   });
+  attachWaves(tropicalSeaMat, 0.07);
   // Feathered organic breaking sea-foam gradient texture so ocean waves look like natural white surf!
   const foamC = document.createElement('canvas');
   foamC.width = 256;
@@ -476,6 +481,7 @@ export function buildSriLankanLandmarks(world) {
     scene.add(boCanopy);
 
     world.landmarks.push({ si: 'රුවන්වැලිසෑය', en: 'Ruwanwelisaya • Anuradhapura', pos: new THREE.Vector3(r.x, -14, r.z), discovered: false });
+    buildMoonlitTank(scene, physics, mats, world, r);
   }
 
   // ===========================================================================

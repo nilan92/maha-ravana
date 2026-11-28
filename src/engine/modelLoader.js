@@ -1,12 +1,29 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
+
+// One GLB loader for the whole game.
+// public/models/manifest.json is the drop-in slot list (Ravana, Dandu Monara,
+// elephants, deer). The Envato world pack uses the same loadGltf() path, so
+// meshopt compression, external textures, and the ImageBitmap workaround live
+// in one place.
 
 const loader = new GLTFLoader();
 let manifestPromise = null;
 const modelCache = new Map();
+const blobUrls = new Map();
+let decoderReady = null;
 
-// Reads ./models/manifest.json once so missing optional .glb slots NEVER cause 404 console spam!
+function ensureDecoder() {
+  if (!decoderReady) {
+    decoderReady = MeshoptDecoder.ready.then(() => {
+      loader.setMeshoptDecoder(MeshoptDecoder);
+    });
+  }
+  return decoderReady;
+}
+
 export function getModelManifest() {
   if (!manifestPromise) {
     manifestPromise = fetch('./models/manifest.json')
@@ -16,7 +33,70 @@ export function getModelManifest() {
   return manifestPromise;
 }
 
-// Loads, normalizes (auto-scales to targetHeight & seats bottom flush at y=0), and caches an optional drop-in .glb asset.
+async function blobUrl(absPath) {
+  if (!blobUrls.has(absPath)) {
+    const res = await fetch(absPath);
+    if (!res.ok) throw new Error(`${res.status} ${absPath}`);
+    blobUrls.set(absPath, URL.createObjectURL(await res.blob()));
+  }
+  return blobUrls.get(absPath);
+}
+
+async function retargetImages(buffer, base) {
+  const view = new DataView(buffer);
+  if (view.byteLength < 20) return buffer;
+  const jsonLen = view.getUint32(12, true);
+  if (jsonLen <= 0 || 20 + jsonLen > buffer.byteLength) return buffer;
+  const jsonBytes = new Uint8Array(buffer, 20, jsonLen);
+  let json;
+  try {
+    json = JSON.parse(new TextDecoder().decode(jsonBytes));
+  } catch {
+    return buffer;
+  }
+  if (!json.images?.some((image) => image.uri && !image.uri.startsWith('data:'))) return buffer;
+  for (const image of json.images) {
+    if (!image.uri || image.uri.startsWith('blob:') || image.uri.startsWith('data:')) continue;
+    const abs = new URL(image.uri, `${window.location.origin}${base}`).pathname;
+    image.uri = await blobUrl(abs);
+  }
+  let text = JSON.stringify(json);
+  const pad = (4 - (text.length % 4)) % 4;
+  text += ' '.repeat(pad);
+  const jsonChunk = new TextEncoder().encode(text);
+  const bin = new Uint8Array(buffer, 20 + jsonLen);
+  const out = new ArrayBuffer(20 + jsonChunk.length + bin.byteLength);
+  const outBytes = new Uint8Array(out);
+  outBytes.set(new Uint8Array(buffer, 0, 12), 0);
+  const outView = new DataView(out);
+  outView.setUint32(8, out.byteLength, true);
+  outView.setUint32(12, jsonChunk.length, true);
+  outView.setUint32(16, view.getUint32(16, true), true);
+  outBytes.set(jsonChunk, 20);
+  outBytes.set(bin, 20 + jsonChunk.length);
+  return out;
+}
+
+// Shared meshopt-aware GLB load. External textures are rewritten to blob URLs
+// so a relative `../textures/` path still resolves, and ImageBitmap is bypassed
+// because that loader never finishes in some browsers.
+export async function loadGltf(url) {
+  await ensureDecoder();
+  const base = url.slice(0, url.lastIndexOf('/') + 1);
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`${res.status} ${url}`);
+  const data = await retargetImages(await res.arrayBuffer(), base);
+  const previousBitmap = globalThis.createImageBitmap;
+  globalThis.createImageBitmap = undefined;
+  try {
+    return await new Promise((resolve, reject) => {
+      loader.parse(data, base, resolve, reject);
+    });
+  } finally {
+    globalThis.createImageBitmap = previousBitmap;
+  }
+}
+
 export async function loadOptionalModel(slotKey, { targetHeight = 2.0, yawOffset = 0 } = {}) {
   const manifest = await getModelManifest();
   const entry = manifest?.[slotKey];
@@ -31,14 +111,7 @@ export async function loadOptionalModel(slotKey, { targetHeight = 2.0, yawOffset
   if (!modelCache.has(url)) {
     modelCache.set(
       url,
-      new Promise((resolve) => {
-        loader.load(
-          url,
-          (gltf) => resolve(gltf),
-          undefined,
-          () => resolve(null)
-        );
-      })
+      loadGltf(url).catch(() => null)
     );
   }
   const gltf = await modelCache.get(url);
@@ -55,10 +128,10 @@ export async function loadOptionalModel(slotKey, { targetHeight = 2.0, yawOffset
   const wrapper = new THREE.Group();
   instance.scale.setScalar(scale);
   instance.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
-  instance.traverse((n) => {
-    if (n.isMesh) {
-      n.castShadow = true;
-      n.receiveShadow = true;
+  instance.traverse((node) => {
+    if (node.isMesh) {
+      node.castShadow = true;
+      node.receiveShadow = true;
     }
   });
   wrapper.add(instance);

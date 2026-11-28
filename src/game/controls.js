@@ -109,8 +109,12 @@ export class InputController {
             this.joyOrigin.x = e.clientX;
             this.joyOrigin.y = e.clientY;
             if (this.joyBaseEl) {
+              const half = (this.joyBaseEl.getBoundingClientRect().width || 102) / 2;
+              this.joyMaxRadius = Math.max(36, half * 0.92);
               this.joyBaseEl.style.left = `${e.clientX}px`;
               this.joyBaseEl.style.top = `${e.clientY}px`;
+              this.joyBaseEl.style.marginLeft = `${-half}px`;
+              this.joyBaseEl.style.marginTop = `${-half}px`;
               this.joyBaseEl.classList.add('active');
             }
             touchZone.setPointerCapture(e.pointerId);
@@ -159,8 +163,9 @@ export class InputController {
           const dist = Math.hypot(dx, dy);
           const clamped = Math.min(dist, this.joyMaxRadius);
           const ang = Math.atan2(dy, dx);
-          const nx = dist > 5 ? (Math.cos(ang) * clamped) / this.joyMaxRadius : 0;
-          const ny = dist > 5 ? (Math.sin(ang) * clamped) / this.joyMaxRadius : 0;
+          const dead = e.pointerType === 'touch' || e.pointerType === 'pen' ? 10 : 5;
+          const nx = dist > dead ? (Math.cos(ang) * clamped) / this.joyMaxRadius : 0;
+          const ny = dist > dead ? (Math.sin(ang) * clamped) / this.joyMaxRadius : 0;
 
           this.moveX = nx;
           this.moveY = -ny;
@@ -182,7 +187,7 @@ export class InputController {
               this.mouseDragging = true;
             }
           }
-          const sens = e.pointerType === 'touch' ? 0.0064 : 0.005;
+          const sens = e.pointerType === 'touch' ? 0.0052 : 0.005;
           this.camDeltaYaw -= dx * sens;
           this.camDeltaPitch += dy * sens;
         }
@@ -211,6 +216,7 @@ export class InputController {
     window.addEventListener(
       'wheel',
       (e) => {
+        if (e.target.closest?.('.overlay-modal, .coach-card, .npc-chat-card, .tour-dock')) return;
         e.preventDefault();
         this.zoomDelta += e.deltaY * 0.012;
       },
@@ -226,42 +232,44 @@ export class InputController {
       this.joyBaseEl.classList.remove('active', 'running');
       this.joyBaseEl.style.left = '';
       this.joyBaseEl.style.top = '';
+      this.joyBaseEl.style.marginLeft = '';
+      this.joyBaseEl.style.marginTop = '';
     }
     if (this.joyKnobEl) this.joyKnobEl.style.transform = 'translate(0px, 0px)';
   }
 
   _bindTouchButtons() {
-    const bindHoldBtn = (id, onDown, onUp, autoReleaseMs = 0) => {
+    const bindHoldBtn = (id, onDown, onUp) => {
       const el = document.getElementById(id);
       if (!el) return;
-      let timer = null;
-      const release = () => {
-        if (timer) {
-          clearTimeout(timer);
-          timer = null;
-        }
+      let heldId = null;
+      const release = (e) => {
+        if (heldId === null) return;
+        if (e && e.pointerId !== undefined && e.pointerId !== heldId) return;
+        heldId = null;
         el.classList.remove('pressed');
         onUp?.();
       };
       el.addEventListener(
         'pointerdown',
         (e) => {
+          if (e.pointerType === 'mouse' && e.button !== 0) return;
           e.preventDefault();
           e.stopPropagation();
           this.cb.onAnyInteract?.();
+          heldId = e.pointerId;
           el.classList.add('pressed');
-          onDown?.();
-          if (autoReleaseMs > 0) {
-            if (timer) clearTimeout(timer);
-            timer = setTimeout(release, autoReleaseMs);
+          try {
+            el.setPointerCapture(e.pointerId);
+          } catch {
+            /* pointer already gone */
           }
+          onDown?.();
         },
         { passive: false }
       );
       el.addEventListener('pointerup', release);
       el.addEventListener('pointercancel', release);
-      el.addEventListener('pointerleave', release);
-      el.addEventListener('lostpointercapture', release);
     };
 
     // Primary: Strike (on foot) / Fire Surya Bolt (flying)

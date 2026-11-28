@@ -1,0 +1,16 @@
+{
+  "name": "Maha Ravana — Trials of Lanka",
+  "short_name": "Maha Ravana",
+  "description": "Lift the Shadow Seal at Sigiriya and fly the Dandu Monara across the ten lands of Heladiva.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#110e0b",
+  "theme_color": "#110e0b",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

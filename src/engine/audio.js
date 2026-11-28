@@ -1,4 +1,26 @@
 // Sri Lankan Mythic Web Audio Engine + Automatic Drop-In Envato Elements MP3/WAV Loader + Temple Canyon Reverb
+const SFX = '/assets/envato-web-pack/sfx';
+const STEP_URLS = {
+  grass: ['01', '04', '07', '10'].map((n) => `${SFX}/footsteps-grass/footsteps_grass_${n}.mp3`),
+  stone: ['01', '05', '09', '13'].map((n) => `${SFX}/footsteps-on-stone-walking/footsteps_stone_${n}.mp3`),
+  sand: ['01', '04', '07', '10'].map((n) => `${SFX}/footsteps-sand/footsteps_sand_${n}.mp3`),
+  clash: ['01', '04', '07', '10'].map((n) => `${SFX}/sword-clash/sword_clash_${n}.mp3`),
+  click: ['01', '02', '03', '04'].map((n) => `${SFX}/ui-click/ui_click_${n}.mp3`)
+};
+const ONES = {
+  whoosh: `${SFX}/sword-whoosh/sword_whoosh.mp3`,
+  level: `${SFX}/level-up/level_up.mp3`,
+  roar: `${SFX}/monster-roar/monster_roar.mp3`,
+  blast: `${SFX}/magic-blast-explosion/magic_blast_explosion.mp3`
+};
+const BEDS = {
+  jungle: `${SFX}/lively-jungle-ambience-with-birds-and-insects/jungle_morning_ambience_loop.mp3`,
+  ocean: `${SFX}/ocean-waves/ocean_waves_loop.mp3`,
+  engine: `${SFX}/spaceship-engine-hum/engine_hum_loop.mp3`,
+  wind: `${SFX}/wind-howl-01/wind_howl_01.mp3`,
+  crowd: `${SFX}/large-crowd-murmur/crowd_murmur.mp3`
+};
+
 export class MythicAudio {
   constructor() {
     this.ctx = null;
@@ -25,6 +47,9 @@ export class MythicAudio {
     this.sfxBuffers = {};
     this.musicTracks = {}; // { sigiriya, combat, flight } -> { audioEl, gainNode }
     this.hasCustomMusic = false;
+    this.vista = 'day';
+    this._sets = {};
+    this._beds = {};
   }
 
   unlock() {
@@ -32,6 +57,7 @@ export class MythicAudio {
       if (this.ctx && this.ctx.state === 'suspended') {
         this.ctx.resume().catch(() => {});
       }
+      this._primeMusic();
       this._ensureCustomMusicPlaying();
       return;
     }
@@ -52,7 +78,10 @@ export class MythicAudio {
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
 
     this._startAmbientBed();
-    this._loadDropInEnvatoAssets();
+    this._loadDropInSfx();
+    this._primeMusic();
+    this._loadSet('grass', STEP_URLS.grass);
+    this._loadSet('click', STEP_URLS.click);
     this.initialized = true;
   }
 
@@ -75,8 +104,46 @@ export class MythicAudio {
     conv.connect(this.master);
   }
 
+  // Play looping tracks inside the same tap that created the AudioContext.
+  // A fetch().then(play) is no longer a user gesture on iPhone Safari.
+  _primeMusic() {
+    if (!this.ctx || this._musicPrimed) {
+      this._ensureCustomMusicPlaying();
+      return;
+    }
+    this._musicPrimed = true;
+    const musicMap = {
+      sigiriya: '/audio/music_sigiriya.mp3',
+      combat: '/audio/music_combat.mp3',
+      flight: '/audio/music_flight.mp3'
+    };
+    Object.entries(musicMap).forEach(([key, url]) => {
+      const el = new Audio();
+      el.loop = true;
+      el.preload = 'auto';
+      el.playsInline = true;
+      el.setAttribute('playsinline', '');
+      el.crossOrigin = 'anonymous';
+      el.src = url;
+      const src = this.ctx.createMediaElementSource(el);
+      const gain = this.ctx.createGain();
+      gain.gain.value = 0;
+      src.connect(gain);
+      gain.connect(this.master);
+      this.musicTracks[key] = { el, gain };
+      el.addEventListener(
+        'canplay',
+        () => {
+          this.hasCustomMusic = true;
+        },
+        { once: true }
+      );
+      el.play().catch(() => {});
+    });
+  }
+
   // Auto-detects any Envato MP3/WAV files dropped into public/audio/ without breaking if absent!
-  _loadDropInEnvatoAssets() {
+  _loadDropInSfx() {
     const sfxMap = {
       sword: '/audio/sfx_sword.mp3',
       impact: '/audio/sfx_impact.mp3',
@@ -96,33 +163,6 @@ export class MythicAudio {
         .then((buf) => (buf ? this.ctx.decodeAudioData(buf) : null))
         .then((decoded) => {
           if (decoded) this.sfxBuffers[key] = decoded;
-        })
-        .catch(() => {});
-    });
-
-    const musicMap = {
-      sigiriya: '/audio/music_sigiriya.mp3',
-      combat: '/audio/music_combat.mp3',
-      flight: '/audio/music_flight.mp3'
-    };
-
-    Object.entries(musicMap).forEach(([key, url]) => {
-      fetch(url, { method: 'HEAD' })
-        .then((res) => {
-          if (!res.ok) return;
-          const ct = res.headers.get('content-type') || '';
-          if (ct.includes('text/html')) return;
-          const el = new Audio(url);
-          el.loop = true;
-          el.crossOrigin = 'anonymous';
-          const src = this.ctx.createMediaElementSource(el);
-          const gain = this.ctx.createGain();
-          gain.gain.value = 0;
-          src.connect(gain);
-          gain.connect(this.master);
-          this.musicTracks[key] = { el, gain };
-          this.hasCustomMusic = true;
-          el.play().catch(() => {});
         })
         .catch(() => {});
     });
@@ -233,6 +273,24 @@ export class MythicAudio {
     fallsBp.Q.value = 0.9;
     this.fallsGain = ctx.createGain();
     this.fallsGain.gain.value = 0.0001;
+    const insectSrc = ctx.createBufferSource();
+    insectSrc.buffer = this.noiseBuffer;
+    insectSrc.loop = true;
+    const insectHp = ctx.createBiquadFilter();
+    insectHp.type = 'highpass';
+    insectHp.frequency.value = 2400;
+    const insectBp = ctx.createBiquadFilter();
+    insectBp.type = 'bandpass';
+    insectBp.frequency.value = 5200;
+    insectBp.Q.value = 5.5;
+    this.insectGain = ctx.createGain();
+    this.insectGain.gain.value = 0.01;
+    insectSrc.connect(insectHp);
+    insectHp.connect(insectBp);
+    insectBp.connect(this.insectGain);
+    this.insectGain.connect(this.master);
+    insectSrc.start(now);
+
     fallsSrc.connect(fallsBp);
     fallsBp.connect(this.fallsGain);
     this.fallsGain.connect(this.master);
@@ -244,6 +302,11 @@ export class MythicAudio {
     this.combatIntensity += (combatLevel - this.combatIntensity) * Math.min(1, dt * 2.5);
     this.flightMode = isFlying;
     this.surfPhase += dt * 0.72;
+    if (this.insectGain) {
+      const chirp = 0.65 + 0.35 * Math.sin(this.surfPhase * 1.7);
+      const bed = isFlying ? 0.004 : 0.014;
+      this.insectGain.gain.setTargetAtTime(bed * chirp, this.ctx.currentTime, 0.25);
+    }
 
     const now = this.ctx.currentTime;
 
@@ -269,6 +332,17 @@ export class MythicAudio {
         const inCave = listenerPos.x < -109 && listenerPos.x > -143 && listenerPos.z > -38 && listenerPos.z < -21 && listenerPos.y < -8;
         this.reverbSend.gain.setTargetAtTime(inCave ? 0.62 : 0.28, now, 0.25);
       }
+      const beach = Math.max(0, Math.min(1, (listenerPos.z - 122) / 55)) * Math.max(0, 1 - Math.abs(listenerPos.x) / 95);
+      const nearVillage =
+        Math.hypot(listenerPos.x - 88, listenerPos.z - 12) < 46 ||
+        Math.hypot(listenerPos.x, listenerPos.z + 158) < 40 ||
+        (listenerPos.z > 140 && Math.abs(listenerPos.x) < 40);
+      const inland = listenerPos.z < 118 && !isFlying;
+      this._bed('jungle', BEDS.jungle, inland ? 0.16 : 0.02);
+      this._bed('ocean', BEDS.ocean, beach * 0.28);
+      this._bed('engine', BEDS.engine, isFlying ? 0.2 : 0);
+      this._bed('wind', BEDS.wind, isFlying || this.vista === 'monsoon' ? 0.14 : 0.025);
+      this._bed('crowd', BEDS.crowd, !isFlying && nearVillage ? 0.14 : 0);
     }
 
     // Crossfade custom Envato music tracks seamlessly if present!
@@ -376,6 +450,8 @@ export class MythicAudio {
 
   playSlash(comboStep = 0) {
     if (!this.initialized || this.muted) return;
+    this._loadSet('whoosh', [ONES.whoosh]);
+    this._playSet('whoosh', 0.28);
     if (this._playBuffer('sword', 0.72, 0.12)) return;
 
     const ctx = this.ctx;
@@ -416,6 +492,10 @@ export class MythicAudio {
 
   playImpact(heavy = false) {
     if (!this.initialized || this.muted) return;
+    if (heavy) {
+      this._loadSet('clash', STEP_URLS.clash);
+      this._playSet('clash', 0.46);
+    }
     if (this._playBuffer('impact', heavy ? 0.85 : 0.55, 0.12)) return;
 
     const ctx = this.ctx;
@@ -462,6 +542,9 @@ export class MythicAudio {
 
   playFootstep(surface = 'stone') {
     if (!this.initialized || this.muted) return;
+    const key = surface === 'sand' ? 'sand' : surface === 'grass' ? 'grass' : 'stone';
+    this._loadSet(key, STEP_URLS[key]);
+    if (this._playSet(key, 0.42)) return;
     const ctx = this.ctx;
     const now = ctx.currentTime;
     const src = ctx.createBufferSource();
@@ -667,6 +750,7 @@ export class MythicAudio {
 
   playSuryaBolt() {
     if (!this.initialized || this.muted) return;
+    this.playBlast();
     const ctx = this.ctx;
     const now = ctx.currentTime;
     const osc = ctx.createOscillator();
@@ -839,8 +923,93 @@ export class MythicAudio {
     this.playSkyRing();
   }
 
+  setVista(id) {
+    this.vista = id;
+  }
+
+  playUiClick() {
+    if (!this.initialized || this.muted) return;
+    this._loadSet('click', STEP_URLS.click);
+    this._playSet('click', 0.35);
+  }
+
+  playLevelUp() {
+    if (!this.initialized || this.muted) return;
+    this._loadSet('level', [ONES.level]);
+    this._playSet('level', 0.4);
+  }
+
+  playRoar() {
+    if (!this.initialized || this.muted) return;
+    this._loadSet('roar', [ONES.roar]);
+    this._playSet('roar', 0.4);
+  }
+
+  playBlast() {
+    if (!this.initialized || this.muted) return;
+    this._loadSet('blast', [ONES.blast]);
+    this._playSet('blast', 0.42);
+  }
+
+  _loadSet(key, urls) {
+    if (!this.ctx || this._sets[key]) return;
+    this._sets[key] = [];
+    Promise.all(
+      urls.map((url) =>
+        fetch(url)
+          .then((res) => res.arrayBuffer())
+          .then((buf) => this.ctx.decodeAudioData(buf))
+      )
+    )
+      .then((bufs) => {
+        this._sets[key] = bufs;
+      })
+      .catch(() => {});
+  }
+
+  _playSet(key, volume = 0.5) {
+    const set = this._sets[key];
+    if (!set?.length || !this.ctx || this.muted) return false;
+    const src = this.ctx.createBufferSource();
+    src.buffer = set[(Math.random() * set.length) | 0];
+    src.playbackRate.value = 0.96 + Math.random() * 0.08;
+    const gain = this.ctx.createGain();
+    gain.gain.value = volume;
+    src.connect(gain);
+    gain.connect(this.master);
+    src.start();
+    return true;
+  }
+
+  _bed(key, url, value) {
+    if (!this.ctx) return;
+    if (value > 0.01 && !this._beds[key]) {
+      this._beds[key] = { loading: true };
+      fetch(url)
+        .then((res) => res.arrayBuffer())
+        .then((buf) => this.ctx.decodeAudioData(buf))
+        .then((buffer) => {
+          const src = this.ctx.createBufferSource();
+          src.buffer = buffer;
+          src.loop = true;
+          const gain = this.ctx.createGain();
+          gain.gain.value = 0.0001;
+          src.connect(gain);
+          gain.connect(this.master);
+          src.start();
+          this._beds[key] = { gain };
+        })
+        .catch(() => {
+          this._beds[key] = { failed: true };
+        });
+    }
+    const bed = this._beds[key];
+    if (bed?.gain) bed.gain.gain.setTargetAtTime(Math.max(0.0001, value), this.ctx.currentTime, 0.45);
+  }
+
   playLightning() {
     if (!this.initialized || this.muted) return;
+    this.playBlast();
     const ctx = this.ctx;
     const now = ctx.currentTime;
     const src = ctx.createBufferSource();

@@ -1,12 +1,15 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { buildSriLankanLandmarks } from './landmarks.js';
+import { attachGroundVariation, attachWind, setFidelityScale, tickRealism } from '../engine/realism.js';
 
 export class SigiriyaWorld {
-  constructor(scene, physics, mats) {
+  constructor(scene, physics, mats, options = {}) {
     this.scene = scene;
     this.physics = physics;
     this.mats = mats;
+    this.mobile = !!options.mobile;
+    this.backend = options.backend || 'webgl';
 
     this.torches = [];
     this.peacocks = [];
@@ -40,12 +43,152 @@ export class SigiriyaWorld {
     this._buildSkyRings();
     this._buildWaypointBeacon();
     this._buildFireflies();
+    this._buildMotes();
+  }
+
+  setFidelity(hd) {
+    this.hd = hd;
+    setFidelityScale(hd);
+    this.keyLight.castShadow = hd;
+    const size = hd ? (this.mobile ? 1024 : 2048) : 512;
+    this.keyLight.shadow.mapSize.set(size, size);
+    this.keyLight.shadow.radius = hd ? (this.mobile ? 2.2 : 3.5) : 1;
+    if (this.keyLight.shadow.map) {
+      this.keyLight.shadow.map.dispose();
+      this.keyLight.shadow.map = null;
+    }
+    if (this.motes) this.motes.geometry.setDrawRange(0, hd ? 72 : 16);
+    if (this.moonTank && this.currentVista === 'moonlit') {
+      const mirror = hd && !!this.moonTank.reflector && this.backend !== 'webgpu';
+      if (this.moonTank.reflector) this.moonTank.reflector.visible = mirror;
+      this.moonTank.fake.visible = !mirror;
+      if (this.moonTank.shine) this.moonTank.shine.visible = !mirror;
+    }
+  }
+
+  _buildMotes() {
+    const count = 72;
+    const positions = new Float32Array(count * 3);
+    this._moteSeed = [];
+    for (let i = 0; i < count; i++) {
+      const seed = {
+        x: (Math.random() - 0.5) * 22,
+        y: 0.35 + Math.random() * 5.5,
+        z: (Math.random() - 0.5) * 22,
+        speed: 0.15 + Math.random() * 0.45,
+        phase: Math.random() * Math.PI * 2
+      };
+      this._moteSeed.push(seed);
+      positions[i * 3] = seed.x;
+      positions[i * 3 + 1] = seed.y;
+      positions[i * 3 + 2] = seed.z;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geo.setDrawRange(0, this.mobile ? 16 : 72);
+    const mat = new THREE.PointsMaterial({
+      color: 0xe6d2a6,
+      size: 0.16,
+      map: this.mats.glowMap,
+      transparent: true,
+      opacity: 0.42,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      sizeAttenuation: true
+    });
+    this.motes = new THREE.Points(geo, mat);
+    this.motes.frustumCulled = false;
+    this.scene.add(this.motes);
+    this._buildNightSky();
+    this._buildRain();
+  }
+
+  _buildNightSky() {
+    const night = new THREE.Group();
+    night.visible = false;
+    const moonMat = new THREE.SpriteMaterial({
+      map: this.mats.glowMap,
+      color: 0xfffdf8,
+      transparent: true,
+      opacity: 1,
+      fog: false,
+      depthWrite: false
+    });
+    const moon = new THREE.Sprite(moonMat);
+    moon.position.set(-52, 22, -96);
+    moon.scale.set(16, 16, 1);
+    night.add(moon);
+    const halo = new THREE.Sprite(moonMat.clone());
+    halo.material.blending = THREE.AdditiveBlending;
+    halo.material.opacity = 0.45;
+    halo.material.color.set(0xc9d6ff);
+    halo.position.copy(moon.position);
+    halo.scale.set(52, 52, 1);
+    night.add(halo);
+    const count = this.mobile ? 180 : 420;
+    const positions = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.random() * Math.PI * 0.45;
+      const radius = 300;
+      positions[i * 3] = Math.cos(theta) * Math.sin(phi) * radius;
+      positions[i * 3 + 1] = 40 + Math.cos(phi) * 160;
+      positions[i * 3 + 2] = Math.sin(theta) * Math.sin(phi) * radius - 40;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    const stars = new THREE.Points(
+      geo,
+      new THREE.PointsMaterial({
+        color: 0xf7fbff,
+        size: 0.55,
+        transparent: true,
+        opacity: 0.85,
+        depthWrite: false,
+        fog: false,
+        sizeAttenuation: true
+      })
+    );
+    night.add(stars);
+    this.scene.add(night);
+    this.nightSky = night;
+  }
+
+  _buildRain() {
+    const count = this.mobile ? 80 : 200;
+    const positions = new Float32Array(count * 3);
+    this._rainSeed = [];
+    for (let i = 0; i < count; i++) {
+      const seed = {
+        x: (Math.random() - 0.5) * 36,
+        y: Math.random() * 18,
+        z: (Math.random() - 0.5) * 36,
+        speed: 12 + Math.random() * 10
+      };
+      this._rainSeed.push(seed);
+      positions.set([seed.x, seed.y, seed.z], i * 3);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    this.rain = new THREE.Points(
+      geo,
+      new THREE.PointsMaterial({
+        color: 0xd5dee8,
+        size: 0.08,
+        transparent: true,
+        opacity: 0.45,
+        depthWrite: false
+      })
+    );
+    this.rain.visible = false;
+    this.rain.frustumCulled = false;
+    this.scene.add(this.rain);
   }
 
   _buildGoldenHourSkyAndLighting() {
     // Dreamy, Majestic Sri Lankan Golden-Afternoon Tropical Sky & Painterly Horizon Haze!
     this.scene.background = new THREE.Color(0x5288ce);
-    this.scene.fog = new THREE.FogExp2(0xc4b8a6, 0.00178);
+    this.scene.fog = new THREE.FogExp2(0xb7c4c2, 0.00225);
 
     const skyC = document.createElement('canvas');
     skyC.width = 512;
@@ -82,7 +225,7 @@ export class SigiriyaWorld {
     const skyTex = new THREE.CanvasTexture(skyC);
     skyTex.colorSpace = THREE.SRGBColorSpace;
     this.skyDome = new THREE.Mesh(
-      new THREE.SphereGeometry(380, 28, 18),
+      new THREE.SphereGeometry(380, this.mobile ? 20 : 28, this.mobile ? 12 : 18),
       new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false })
     );
     this.scene.add(this.skyDome);
@@ -98,8 +241,9 @@ export class SigiriyaWorld {
         fog: false
       })
     );
-    this.sunSprite.position.set(62, 68, -215);
-    this.sunSprite.scale.set(120, 120, 1);
+    this.sunOffset = new THREE.Vector3(34, 52, -34);
+    this.sunSprite.position.copy(this.sunOffset).normalize().multiplyScalar(300);
+    this.sunSprite.scale.set(78, 78, 1);
     this.scene.add(this.sunSprite);
 
     const rayMat = new THREE.MeshBasicMaterial({
@@ -111,22 +255,26 @@ export class SigiriyaWorld {
       blending: THREE.AdditiveBlending,
       depthWrite: false
     });
+    this.godRays = [];
     const rayGeo = new THREE.ConeGeometry(9.5, 52, 12, 1, true);
     for (const [rx, ry, rz] of [[-12, 18, 4], [14, 22, -24], [-96, 6, -46]]) {
       const ray = new THREE.Mesh(rayGeo, rayMat);
       ray.position.set(rx, ry, rz);
       ray.rotation.set(0.24, 0, -0.32);
       this.scene.add(ray);
+      this.godRays.push(ray);
     }
 
     // God-of-War Inspired Dramatic Golden-Afternoon Sunlight + Cool Highland Sky Rim Rig (Optimized!)
-    this.hemiLight = new THREE.HemisphereLight(0xcbe6ff, 0x45603c, 1.38);
+    this.hemiLight = new THREE.HemisphereLight(0xd4ebff, 0x3c5234, 1.62);
     this.scene.add(this.hemiLight);
 
-    this.keyLight = new THREE.DirectionalLight(0xffe2ad, 4.1);
+    this.keyLight = new THREE.DirectionalLight(0xffe0b0, 3.45);
     this.keyLight.position.set(44, 54, -38);
-    this.keyLight.castShadow = true;
-    this.keyLight.shadow.mapSize.set(1024, 1024);
+    this.keyLight.castShadow = !this.mobile;
+    const shadowSize = this.mobile ? 512 : 2048;
+    this.keyLight.shadow.mapSize.set(shadowSize, shadowSize);
+    this.keyLight.shadow.radius = this.mobile ? 1 : 3.5;
     this.keyLight.shadow.camera.near = 6;
     this.keyLight.shadow.camera.far = 195;
     const d = 44;
@@ -140,9 +288,25 @@ export class SigiriyaWorld {
     this.scene.add(this.keyLight.target);
 
     // Cool cinematic sky rim light sculpting silhouettes, cliff edges & Ravana's armor!
-    this.rimLight = new THREE.DirectionalLight(0x8ec4ff, 1.45);
+    this.rimLight = new THREE.DirectionalLight(0x8ec4ff, 1.15);
     this.rimLight.position.set(-40, 26, 46);
     this.scene.add(this.rimLight);
+    this.scene.add(this.rimLight.target);
+
+    const haze = new THREE.Mesh(
+      new THREE.CylinderGeometry(210, 280, 90, this.mobile ? 16 : 28, 1, true),
+      new THREE.MeshBasicMaterial({
+        color: 0xc5d4dc,
+        transparent: true,
+        opacity: 0.16,
+        side: THREE.BackSide,
+        depthWrite: false,
+        fog: false
+      })
+    );
+    haze.position.set(0, 18, -40);
+    this.scene.add(haze);
+    this.horizonHaze = haze;
   }
 
   _buildEmeraldValleyAndMountains() {
@@ -152,7 +316,7 @@ export class SigiriyaWorld {
       [96, -126, 36],    // Pidurangala
       [88, 18, 46],      // Dalada Maligawa & Kandy Lake
       [-118, 48, 46],    // Nine Arch Bridge & Ella
-      [-96, -138, 46],   // Ruwanwelisaya & Jaya Sri Maha Bodhi
+      [-96, -138, 72],   // Ruwanwelisaya, the bodhi tree, and the moonlit tank
       [-168, 128, 66],   // Sri Pada Peak
       [-104, 128, 22],   // Sri Pada Stage 1 Makara Thorana Trailhead Clearing!
       [-112, -42, 40],   // Ravana Falls & Cave
@@ -230,8 +394,23 @@ export class SigiriyaWorld {
       vColors[i * 3 + 1] = col.g;
       vColors[i * 3 + 2] = col.b;
     }
+    const stride = 97;
+    for (let iz = 1; iz < 96; iz++) {
+      for (let ix = 1; ix < 96; ix++) {
+        const i = iz * stride + ix;
+        const y = vPos.getY(i);
+        const avg =
+          (vPos.getY(i - 1) + vPos.getY(i + 1) + vPos.getY(i - stride) + vPos.getY(i + stride)) * 0.25;
+        const crease = Math.max(0, avg - y);
+        const shade = Math.max(0.68, 1 - crease * 0.42);
+        vColors[i * 3] *= shade;
+        vColors[i * 3 + 1] *= shade;
+        vColors[i * 3 + 2] *= shade;
+      }
+    }
     valleyGeo.setAttribute('color', new THREE.BufferAttribute(vColors, 3));
     valleyGeo.computeVertexNormals();
+    attachGroundVariation(this.mats.jungleFloor);
 
     this.mats.jungleFloor.vertexColors = true;
     this.mats.jungleFloor.color.setHex(0xffffff);
@@ -403,16 +582,16 @@ export class SigiriyaWorld {
     const dummy = new THREE.Object3D();
     const palette = [0x2d6b2e, 0x3b7c32, 0x4b8f38, 0x265e32, 0x5c9436, 0x36723a];
 
-    for (let i = 0; i < 320; i++) {
+    for (let i = 0; i < 520; i++) {
       const goldenA = i * 2.39996;
-      const dist = 38 + Math.sqrt(i / 320) * 144;
+      const dist = 38 + Math.sqrt(i / 520) * 150;
       const tx = Math.cos(goldenA) * dist;
       const tz = -22 + Math.sin(goldenA) * dist;
       // Keep landmark clearings, river channel & coastal beach completely clean!
       if (clearZones.some(([cx, cz, cr]) => Math.hypot(tx - cx, tz - cz) < cr * 0.78)) continue;
       if (Math.hypot(tx, tz + 10) > 184) continue;
       if (Math.abs(tx) < 12 && tz > 16 && tz < 130) continue; // keep southern footpath clear
-      if (treeTransforms.length >= 260) break;
+      if (treeTransforms.length >= (this.mobile ? 150 : 340)) break;
 
       const sc = 0.85 + ((i * 19) % 10) * 0.11;
       const gy = this.getTerrainHeight(tx, tz);
@@ -426,12 +605,27 @@ export class SigiriyaWorld {
       this.physics.addStaticCylinder(tx, tz, gy - 1.5, gy + 6.5 * sc, 0.52 * sc, 'tree');
     }
 
+    this.treeSpots = treeTransforms.map((m) => {
+      const p = new THREE.Vector3();
+      const q = new THREE.Quaternion();
+      const s = new THREE.Vector3();
+      m.decompose(p, q, s);
+      return {
+        x: p.x,
+        y: p.y,
+        z: p.z,
+        yaw: Math.atan2(2 * (q.w * q.y + q.x * q.z), 1 - 2 * (q.y * q.y + q.z * q.z)),
+        scale: s.y
+      };
+    });
+
     const trunkInst = new THREE.InstancedMesh(treeTrunkGeo, this.mats.palmBark, treeTransforms.length);
     const canopyMat = new THREE.MeshStandardMaterial({
       map: this.mats.jungleMap,
-      roughness: 0.8,
-      metalness: 0.03
+      roughness: 0.78,
+      metalness: 0.02
     });
+    attachWind(canopyMat, 0.035);
     const canopyInst = new THREE.InstancedMesh(treeCanopyGeo, canopyMat, treeTransforms.length);
     treeTransforms.forEach((m, idx) => {
       trunkInst.setMatrixAt(idx, m);
@@ -443,6 +637,8 @@ export class SigiriyaWorld {
     canopyInst.instanceColor.needsUpdate = true;
     this.scene.add(trunkInst);
     this.scene.add(canopyInst);
+    this.forestTrunk = trunkInst;
+    this.forestCanopy = canopyInst;
 
     // 5. ICONIC SIGIRIYA LION ROCK MESA (Accurate Towering Concave-Overhang Gneiss Monolith + Mirror Wall Gallery!)
     // Positioned cleanly at z=-59.5 (top radius 21.2 -> front rim at z=-38.3, ZERO rock ever protruding at top of stairs!)
@@ -1349,10 +1545,11 @@ export class SigiriyaWorld {
 
   _buildInstancedGrass() {
     // Lightweight single-draw-call InstancedMesh tropical grass tufts across valley clearings & pond rims!
-    const count = 420;
-    const bladeGeo = new THREE.ConeGeometry(0.24, 1.15, 4);
+    const count = this.mobile ? 170 : 640;
+    const bladeGeo = new THREE.ConeGeometry(0.22, 1.2, 4);
     bladeGeo.translate(0, 0.55, 0);
-    const grassMat = new THREE.MeshStandardMaterial({ color: 0x4e8e36, roughness: 0.85 });
+    const grassMat = new THREE.MeshStandardMaterial({ color: 0x3f7a34, roughness: 0.82 });
+    attachWind(grassMat, 0.16);
     const inst = new THREE.InstancedMesh(bladeGeo, grassMat, count);
     const dummy = new THREE.Object3D();
 
@@ -1374,6 +1571,31 @@ export class SigiriyaWorld {
     }
     inst.instanceMatrix.needsUpdate = true;
     this.scene.add(inst);
+    this.grass = inst;
+
+    if (!this.mobile) {
+      const fernCount = 280;
+      const fernGeo = new THREE.ConeGeometry(0.34, 0.55, 4);
+      fernGeo.translate(0, 0.22, 0);
+      const fernMat = new THREE.MeshStandardMaterial({ color: 0x2f6a30, roughness: 0.8 });
+      attachWind(fernMat, 0.22);
+      const ferns = new THREE.InstancedMesh(fernGeo, fernMat, fernCount);
+      for (let i = 0; i < fernCount; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const r = 18 + Math.random() * 120;
+        const gx = Math.cos(a) * r;
+        const gz = -16 + Math.sin(a) * r;
+        const gy = this.getTerrainHeight ? this.getTerrainHeight(gx, gz) : -16;
+        dummy.position.set(gx, gy, gz);
+        dummy.rotation.set(0, Math.random() * Math.PI, 0);
+        dummy.scale.setScalar(0.8 + Math.random() * 0.7);
+        dummy.updateMatrix();
+        ferns.setMatrixAt(i, dummy.matrix);
+      }
+      ferns.instanceMatrix.needsUpdate = true;
+      this.scene.add(ferns);
+      this.ferns = ferns;
+    }
   }
 
   _buildAtmosphereCloudsAndMist() {
@@ -1760,9 +1982,43 @@ export class SigiriyaWorld {
   update(dt, focusPos) {
     this.time += dt;
 
-    // Keep shadow map centered around Ravana / Dandu Monara
-    this.keyLight.position.set(focusPos.x + 34, focusPos.y + 52, focusPos.z - 34);
+    // Keep the sun and its shadow map on the same vector as the player moves.
+    tickRealism(this.time);
+    this.keyLight.position.copy(focusPos).add(this.sunOffset);
     this.keyLight.target.position.copy(focusPos);
+    if (this.rimLight) {
+      this.rimLight.position.copy(focusPos).add(-26, 14, 20);
+      this.rimLight.target.position.copy(focusPos);
+    }
+    if (!this._sunDir) this._sunDir = this.sunOffset.clone().normalize();
+    this.sunSprite.position.copy(focusPos).addScaledVector(this._sunDir, 290);
+
+    if (this.motes) {
+      const attr = this.motes.geometry.attributes.position;
+      const seeds = this._moteSeed;
+      for (let i = 0; i < seeds.length; i++) {
+        const s = seeds[i];
+        const drift = this.time * s.speed + s.phase;
+        attr.setXYZ(
+          i,
+          focusPos.x + s.x + Math.sin(drift) * 1.4,
+          focusPos.y + s.y + Math.sin(drift * 1.7) * 0.35,
+          focusPos.z + s.z + Math.cos(drift * 0.8) * 1.1
+        );
+      }
+      attr.needsUpdate = true;
+    }
+
+    if (this.rain?.visible && focusPos) {
+      const attr = this.rain.geometry.attributes.position;
+      for (let i = 0; i < this._rainSeed.length; i++) {
+        const s = this._rainSeed[i];
+        s.y -= s.speed * dt;
+        if (s.y < -1) s.y = 16;
+        attr.setXYZ(i, focusPos.x + s.x, focusPos.y + s.y, focusPos.z + s.z);
+      }
+      attr.needsUpdate = true;
+    }
 
     // Animate rippling water reflections on Lotus Ponds & Ravana Lagoon!
     if (this.mats.waterNormal) {

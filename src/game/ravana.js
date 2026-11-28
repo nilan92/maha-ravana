@@ -201,7 +201,7 @@ export class RavanaCharacter {
     this._tryLoadCustomGLB();
   }
 
-  // Automatically loads public/models/<ravana> when enabled in public/models/manifest.json!
+  // Loads public/models/manifest.json slot "ravana" when a file is listed. Null keeps the sculpted rig.
   _tryLoadCustomGLB() {
     loadOptionalModel('ravana', { targetHeight: 2.15 }).then((loaded) => {
       if (!loaded) return;
@@ -1009,7 +1009,7 @@ export class RavanaCharacter {
         let diff = desiredYaw - this.facingYaw;
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
-        this.facingYaw += diff * Math.min(1, dt * (isAttacking ? 6 : 13));
+        this.facingYaw += diff * Math.min(1, dt * (isAttacking ? 5.2 : 8.2));
       } else {
         const drag = this.grounded ? 12 : 2.5;
         this.vel.x -= this.vel.x * Math.min(1, dt * drag);

@@ -54,9 +54,8 @@ export class DanduMonara {
   _tryLoadCustomGLB() {
     loadOptionalModel('dandu_monara', { targetHeight: 2.8 }).then((loaded) => {
       if (!loaded) return;
-      // Hide procedural hull/wings while keeping Rasadiya glow & dock ring!
-      this.group.children.forEach((c) => {
-        if (c !== this.engineCore && c !== this.engineGlow && c !== this.dockRing) c.visible = false;
+      this.group.children.forEach((child) => {
+        if (child !== this.engineCore && child !== this.engineGlow && child !== this.dockRing) child.visible = false;
       });
       loaded.group.position.y = -0.7;
       this.group.add(loaded.group);
@@ -367,9 +366,9 @@ export class DanduMonara {
   }
 
   update(dt, time, steerInput, climbBias, skyTargets, world, audio, haptics, onHitTarget, onCrashImpact) {
+    if (this.customMixer) this.customMixer.update(dt);
     this.engineCore.rotation.y += dt * 4.5;
     this.engineCore.rotation.x += dt * 2.5;
-    if (this.customMixer) this.customMixer.update(dt);
 
     if (!this.flying) {
       // Majestic idle hover wherever parked (Summit Pad, Valley, Pidurangala, Stupa, etc.)

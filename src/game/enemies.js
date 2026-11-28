@@ -200,6 +200,7 @@ export class ShadowWarden {
           this.state = 'windup';
           this.stateTimer = 0.78;
           this.lungeDir.subVectors(ravana.pos, this.pos).setY(0).normalize();
+          audio.playRoar();
         } else {
           _v.subVectors(ravana.pos, this.pos).setY(0).normalize();
           this.vel.x += (_v.x * 3.2 - this.vel.x) * Math.min(1, dt * 3.5);

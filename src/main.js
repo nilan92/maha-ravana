@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import './style.css';
-import { createMaterialLibrary, createGoldenHourEnvironment } from './engine/textures.js';
+import { bindPbr, createMaterialLibrary, createGoldenHourEnvironment, loadHeladivaSky } from './engine/textures.js';
 import { MythicAudio } from './engine/audio.js';
 import { HapticsEngine } from './engine/haptics.js';
 import { PhysicsWorld } from './engine/physics.js';
@@ -13,21 +13,29 @@ import { HeladivaMiniMap } from './game/minimap.js';
 import { ShadowSeal, ShadowWarden, SkyStormTempest } from './game/enemies.js';
 import { INTRO_SCENES, STORY_ACTS } from './game/story.js';
 import { InputController } from './game/controls.js';
+import { createPresenter, setHdMode, setNodeMode } from './engine/realism.js';
+import { applyVista, VISTAS } from './game/vistas.js';
+import { moodForPlace } from './game/liveMood.js';
+import { dressEnvatoWorld } from './engine/envatoDress.js';
+import { bootRenderer } from './engine/gpu.js';
 
 // ============================================================================
 // RENDERER & SCENE (Crisp 60 FPS Mobile Golden-Hour Dramatic Rendering)
 // ============================================================================
+const coarse =
+  /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+  (navigator.maxTouchPoints > 1 && window.matchMedia('(pointer: coarse)').matches);
+document.body.classList.toggle('is-coarse', coarse);
+
 const canvas = document.getElementById('game-canvas');
-const renderer = new THREE.WebGLRenderer({
-  canvas,
-  antialias: true,
-  powerPreference: 'high-performance'
-});
-const isMobile = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
-let highQuality = !isMobile;
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, highQuality ? 1.75 : 1.3));
-renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.shadowMap.enabled = true;
+const { renderer, backend } = await bootRenderer(canvas, { antialias: !coarse });
+setNodeMode(backend === 'webgpu');
+window.__gpuBackend = backend;
+let highQuality = !coarse;
+let qualityPinned = false;
+let dprCap = highQuality ? 1.6 : coarse ? 1.1 : 1.25;
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, dprCap));
+renderer.shadowMap.enabled = highQuality;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.18;
@@ -35,7 +43,36 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 const scene = new THREE.Scene();
 scene.environment = createGoldenHourEnvironment(renderer);
-const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.25, 580);
+
+function viewportSize() {
+  const vv = window.visualViewport;
+  const w = Math.max(1, Math.round(vv?.width || window.innerWidth));
+  const h = Math.max(1, Math.round(vv?.height || window.innerHeight));
+  return { w, h };
+}
+
+const camera = new THREE.PerspectiveCamera(56, 1, 0.25, 580);
+let presenter = null;
+
+function resizeRenderer() {
+  const { w, h } = viewportSize();
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h, false);
+  canvas.style.width = `${w}px`;
+  canvas.style.height = `${h}px`;
+  document.body.classList.toggle('is-portrait', h >= w);
+  document.body.classList.toggle('is-landscape', w > h);
+  presenter?.resize();
+}
+resizeRenderer();
+
+presenter = createPresenter(renderer, scene, camera, viewportSize);
+function present() {
+  presenter.render();
+}
+presenter.setEnabled(highQuality);
+document.body.classList.toggle('hd', highQuality);
 
 // ============================================================================
 // MYTHIC LOADING SCREEN CONTROLLER (Tracks Real PBR Textures + World Build)
@@ -82,9 +119,31 @@ const mats = createMaterialLibrary((done, total) => {
 setTimeout(dismissLoadScreen, 1800);
 
 const audio = new MythicAudio();
+document.addEventListener(
+  'pointerdown',
+  (event) => {
+    if (event.target.closest?.('button, a')) audio.playUiClick();
+  },
+  true
+);
 const haptics = new HapticsEngine();
 const physics = new PhysicsWorld();
-const world = new SigiriyaWorld(scene, physics, mats);
+setHdMode(highQuality);
+const world = new SigiriyaWorld(scene, physics, mats, { mobile: coarse, backend });
+world.setFidelity(highQuality);
+dressEnvatoWorld(world, scene);
+loadHeladivaSky(renderer, scene, world);
+if (world.beachMats) {
+  const sand = {
+    color: '/textures/pbr/sand_color.jpg',
+    normal: '/textures/pbr/sand_normal.jpg',
+    rough: '/textures/pbr/sand_rough.jpg'
+  };
+  bindPbr(world.beachMats[0], sand, 6, null, { normalScale: 0.4 });
+  bindPbr(world.beachMats[1], sand, 6, null, { skipRoughness: true, roughness: 0.34, metalness: 0.12, normalScale: 0.25 });
+}
+let liveMood = 'golden';
+applyVista(world, scene, renderer, 'golden');
 setLoadProgress(38, 'හෙළදිව ජනතාව හා සතුන් • Awakening Villages & Wildlife...');
 const wildlife = new HeladivaWildlife(scene, mats, (x, z) => world.getTerrainHeight(x, z));
 const villagers = new HeladivaVillagers(scene, physics, mats);
@@ -135,6 +194,18 @@ let fovKick = 0;
 let whisperTimer = 0;
 let elapsed = 0;
 let victoryShown = false;
+let defeatOpen = false;
+let coachTimer = 0;
+let photoMode = false;
+let photoId = 'moonlit';
+let photoYaw = 0.4;
+let photoPitch = 0.18;
+let photoDist = 1;
+let cineT = 0;
+const cineLook = new THREE.Vector3();
+const photoEye = new THREE.Vector3();
+const photoLook = new THREE.Vector3();
+const photoOffset = new THREE.Vector3();
 
 // Camera Orbit & Smooth Majestic Landscape POV Zoom State
 let camYaw = 0;
@@ -286,6 +357,7 @@ const ui = {
   compassArrow: document.getElementById('compass-arrow'),
   objSi: document.getElementById('obj-si'),
   objEn: document.getElementById('obj-en'),
+  zoneNow: document.getElementById('zone-now'),
   bossBar: document.getElementById('boss-bar'),
   bossFill: document.getElementById('boss-fill'),
   whisperBox: document.getElementById('whisper-box'),
@@ -316,7 +388,11 @@ const ui = {
   tourStop: document.getElementById('tour-stop'),
   tourSi: document.getElementById('tour-si'),
   tourTitle: document.getElementById('tour-title'),
-  tourFact: document.getElementById('tour-fact')
+  tourFact: document.getElementById('tour-fact'),
+  defeatScreen: document.getElementById('defeat-screen'),
+  coachCard: document.getElementById('coach-card'),
+  coachCopy: document.getElementById('coach-copy'),
+  vitals: document.getElementById('vitals')
 };
 
 haptics.onVisualPulse = ({ shake = 0, hitStop = 0, color = null, intensity = 0, fovKick: fk = 0 }) => {
@@ -333,13 +409,30 @@ haptics.onVisualPulse = ({ shake = 0, hitStop = 0, color = null, intensity = 0, 
   }
 };
 
+function updateLiveMood(pos, flying) {
+  if (photoMode) return;
+  const place = moodForPlace(pos, flying, liveMood);
+  if (place.id !== liveMood) {
+    liveMood = place.id;
+    applyVista(world, scene, renderer, place.id);
+    audio.setVista(place.id);
+  }
+  if (ui.zoneNow) ui.zoneNow.textContent = place.line;
+}
+
 function setActState(actKey) {
   currentAct = actKey;
   const act = STORY_ACTS[actKey];
   if (!act) return;
+  if (actKey !== 'chill' && actKey !== 'board') audio.playLevelUp();
   ui.objSi.textContent = act.sinhalaTitle;
   ui.objEn.textContent = act.objective;
   showWhisper(act.whisperSi, act.whisperEn, 3.0);
+  if (currentWaypoint) {
+    cineLook.copy(currentWaypoint);
+    cineT = 2.5;
+    document.body.classList.add('cinematic');
+  }
 }
 
 function showWhisper(si, en, duration = 3.0) {
@@ -349,7 +442,80 @@ function showWhisper(si, en, duration = 3.0) {
   whisperTimer = duration;
 }
 
+function frameVista(mood) {
+  if (!mood?.camera) return;
+  photoEye.set(mood.camera.pos[0], mood.camera.pos[1], mood.camera.pos[2]);
+  photoLook.set(mood.camera.look[0], mood.camera.look[1], mood.camera.look[2]);
+  photoYaw = 0;
+  photoPitch = 0;
+  photoDist = 1;
+  camera.position.copy(photoEye);
+  camera.lookAt(photoLook);
+}
+
+function selectVista(id) {
+  photoId = id;
+  const mood = applyVista(world, scene, renderer, id);
+  const title = document.getElementById('photo-title');
+  if (title) title.textContent = mood.label;
+  frameVista(mood);
+  document.querySelectorAll('#photo-scenes button').forEach((btn) => {
+    btn.classList.toggle('on', btn.dataset.vista === id);
+  });
+}
+
+function openPhoto(id = 'moonlit') {
+  if (gameState === 'title' || gameState === 'intro' || defeatOpen) return;
+  photoMode = true;
+  isPaused = false;
+  ui.pauseScreen.classList.remove('visible');
+  ui.hud.classList.remove('visible');
+  document.getElementById('photo-mode')?.classList.add('visible');
+  selectVista(id);
+}
+
+function closePhoto() {
+  photoMode = false;
+  canvas.classList.remove('filter-warm', 'filter-moon', 'filter-ink');
+  document.getElementById('photo-mode')?.classList.remove('visible');
+  const place = moodForPlace(ravana.pos, gameState === 'flying' || gameState === 'freefly', null);
+  liveMood = place.id;
+  applyVista(world, scene, renderer, place.id);
+  if (gameState !== 'title') ui.hud.classList.add('visible');
+}
+
+function savePhoto() {
+  present();
+  const name = `lankesh-${photoId}.png`;
+  if (canvas.toBlob) {
+    canvas.toBlob((blob) => {
+      if (!blob) return;
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = name;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+    });
+    return;
+  }
+  const link = document.createElement('a');
+  link.href = canvas.toDataURL('image/png');
+  link.download = name;
+  link.click();
+}
+
+function setPhotoFilter(name) {
+  canvas.classList.remove('filter-warm', 'filter-moon', 'filter-ink');
+  if (name && name !== 'none') canvas.classList.add(`filter-${name}`);
+  document.querySelectorAll('.photo-filters button').forEach((btn) => {
+    btn.classList.toggle('on', btn.dataset.filter === name);
+  });
+}
+
 function setPaused(paused) {
+  if (photoMode) return;
+  if (defeatOpen) return;
   if (gameState === 'title' || gameState === 'intro') return;
   isPaused = paused;
   if (paused) input.releaseHeldButtons();
@@ -482,11 +648,11 @@ function resetWorldForNewRun() {
   setFlightUI(false);
 
   // Restore bright sunlit daylight sky
-  world.keyLight.color.setHex(0xfff0cc);
-  world.keyLight.intensity = 3.65;
-  world.hemiLight.color.setHex(0xdbf0ff);
-  world.hemiLight.intensity = 1.65;
-  world.scene.fog.color.setHex(0xa6c4de);
+  world.keyLight.color.setHex(0xffe0b0);
+  world.keyLight.intensity = 3.45;
+  world.hemiLight.color.setHex(0xd4ebff);
+  world.hemiLight.intensity = 1.62;
+  world.scene.fog.color.setHex(0xb7c4c2);
 
   // Reset Lion Gate barrier
   world.gates.forEach((g) => {
@@ -507,8 +673,13 @@ function resetWorldForNewRun() {
 
   ui.bossBar.classList.remove('visible');
   ui.victoryScreen.classList.remove('visible');
+  defeatOpen = false;
+  ui.defeatScreen?.classList.remove('visible');
+  ui.coachCard?.classList.remove('visible');
   spawnGroundEncounters();
   world.setBeacon(new THREE.Vector3(0, 0, -8.5), true);
+  liveMood = 'golden';
+  applyVista(world, scene, renderer, 'golden');
 }
 
 function startIntroCutscene() {
@@ -528,6 +699,79 @@ function beginGameplayFromIntro() {
   gameState = 'playing';
   setActState('act1');
   audio.playHakgediya(1.02);
+  maybeShowCoach();
+}
+
+function maybeShowCoach() {
+  if (!ui.coachCard || defeatOpen) return;
+  try {
+    if (localStorage.getItem('lankesh-coach-v1') === '1') return;
+  } catch {
+    /* private mode */
+  }
+  if (ui.coachCopy) {
+    ui.coachCopy.textContent = coarse
+      ? 'Hold the left side and drag the lotus to walk. Drag the open sky on the right to look. The lotus strikes, the bo leaf jumps, and the plume dashes. Tap FLY when the Dandu Monara is beside you.'
+      : 'WASD walks. Drag to look around. J strikes, Space jumps, Shift dashes, and F calls the Dandu Monara. Esc pauses.';
+  }
+  ui.coachCard.classList.add('visible');
+  coachTimer = 9;
+}
+
+function dismissCoach(persist = true) {
+  if (!ui.coachCard) return;
+  ui.coachCard.classList.remove('visible');
+  coachTimer = 0;
+  if (!persist) return;
+  try {
+    localStorage.setItem('lankesh-coach-v1', '1');
+  } catch {
+    /* ignore */
+  }
+}
+
+function openDefeat() {
+  if (defeatOpen || isChillMode) return;
+  if (gameState !== 'playing' && gameState !== 'flying' && gameState !== 'freefly') return;
+  defeatOpen = true;
+  dismissCoach(false);
+  input.releaseHeldButtons();
+  isPaused = true;
+  ui.pauseScreen.classList.remove('visible');
+  ui.defeatScreen?.classList.add('visible');
+  audio.setPaused(true);
+  haptics.damage();
+}
+
+function riseFromDefeat() {
+  if (!defeatOpen) return;
+  defeatOpen = false;
+  ui.defeatScreen?.classList.remove('visible');
+  isPaused = false;
+  audio.setPaused(false);
+  if (danduMonara.flying || ravana.mounted) {
+    ravana.mounted = false;
+    danduMonara.landAt(checkpointPos.y, audio, haptics);
+    setFlightUI(false);
+  }
+  gameState = 'playing';
+  ravana.pos.copy(checkpointPos);
+  ravana.vel.set(0, 0, 0);
+  ravana.hp = ravana.maxHp;
+  ravana.shakti = Math.max(ravana.shakti, 46);
+  ravana._visY = ravana.pos.y;
+  smoothCamY = ravana.pos.y;
+  ravana.invulnTimer = 1.2;
+  ravana.cape.reset(ravana.getShoulderAnchor(), ravana.getForwardVector());
+  camYaw = ravana.facingYaw + Math.PI;
+  camPitch = 0.16;
+  showWhisper('නැවත නැගිටිනවා', 'You rise again at the last seal.', 2.4);
+}
+
+function syncLifeBar(ratio) {
+  if (!ui.hpFill) return;
+  ui.hpFill.style.width = `${Math.max(0, Math.min(1, ratio)) * 100}%`;
+  ui.vitals?.classList.toggle('hp-low', ratio < 0.32);
 }
 
 function openNpcChat(npc) {
@@ -577,7 +821,7 @@ function stopGuidedTour() {
 }
 
 function startGuidedTour() {
-  startChillRoam();
+  startChillRoam({ coach: false });
   closeNpcChat();
   tourActive = true;
   document.body.classList.add('tour-mode');
@@ -592,7 +836,7 @@ function startGuidedTour() {
 }
 
 // Instant Chill Free-Roam Mode: unlocks Lion Gate & Dandu Monara, clears combat pressure!
-function startChillRoam() {
+function startChillRoam(options = {}) {
   stopGuidedTour();
   closeNpcChat();
   resetWorldForNewRun();
@@ -622,6 +866,7 @@ function startChillRoam() {
   );
   world.setBeacon(null, false);
   audio.playVictoryChime();
+  if (options.coach !== false) maybeShowCoach();
 }
 
 resetWorldForNewRun();
@@ -784,13 +1029,31 @@ document.getElementById('btn-pause').addEventListener('click', (e) => {
   togglePause();
 });
 
-const exitHudBtn = document.getElementById('btn-exit-hud');
-if (exitHudBtn) {
-  exitHudBtn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    window.location.href = './about.html';
-  });
+document.getElementById('btn-photo')?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  openPhoto('moonlit');
+});
+document.getElementById('btn-photo-pause')?.addEventListener('click', () => {
+  openPhoto('moonlit');
+});
+document.getElementById('btn-photo-close')?.addEventListener('click', () => closePhoto());
+document.getElementById('btn-photo-save')?.addEventListener('click', () => savePhoto());
+
+const photoScenes = document.getElementById('photo-scenes');
+if (photoScenes) {
+  for (const vista of Object.values(VISTAS)) {
+    if (vista.id === 'day') continue;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.dataset.vista = vista.id;
+    btn.textContent = vista.label.toUpperCase();
+    btn.addEventListener('click', () => selectVista(vista.id));
+    photoScenes.appendChild(btn);
+  }
 }
+document.querySelectorAll('.photo-filters button').forEach((btn) => {
+  btn.addEventListener('click', () => setPhotoFilter(btn.dataset.filter));
+});
 
 document.getElementById('btn-resume').addEventListener('click', () => {
   audio.unlock();
@@ -842,6 +1105,25 @@ document.getElementById('btn-replay').addEventListener('click', () => {
   startIntroCutscene();
 });
 
+document.getElementById('btn-rise')?.addEventListener('click', () => {
+  audio.unlock();
+  riseFromDefeat();
+});
+
+document.getElementById('btn-defeat-restart')?.addEventListener('click', () => {
+  defeatOpen = false;
+  isPaused = false;
+  audio.setPaused(false);
+  ui.defeatScreen?.classList.remove('visible');
+  audio.unlock();
+  startIntroCutscene();
+});
+
+document.getElementById('btn-coach-ok')?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  dismissCoach(true);
+});
+
 // One-tap Clean Scenic View toggle + gentle idle HUD auto-dim so the landscape shines unobstructed!
 let hudIdleTimer = null;
 function wakeHudOpacity() {
@@ -876,18 +1158,43 @@ document.getElementById('btn-haptic').addEventListener('click', (e) => {
   if (haptics.enabled) haptics.dash();
 });
 
-document.getElementById('btn-quality').addEventListener('click', (e) => {
+const qualityBtn = document.getElementById('btn-quality');
+if (qualityBtn) qualityBtn.textContent = highQuality ? 'HD' : 'ECO';
+qualityBtn?.addEventListener('click', (e) => {
+  qualityPinned = true;
   highQuality = !highQuality;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, highQuality ? 1.75 : 1.0));
+  dprCap = highQuality ? 1.6 : coarse ? 1.0 : 1.15;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, dprCap));
   renderer.shadowMap.enabled = highQuality;
+  setHdMode(highQuality);
+  world.setFidelity(highQuality);
+  if (photoMode) selectVista(photoId);
+  presenter.setEnabled(highQuality);
+  presenter.resize();
+  document.body.classList.toggle('hd', highQuality);
   e.currentTarget.textContent = highQuality ? 'HD' : 'ECO';
 });
 
-window.addEventListener('resize', () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
-});
+window.addEventListener('resize', resizeRenderer);
+window.visualViewport?.addEventListener('resize', resizeRenderer);
+window.addEventListener('orientationchange', () => setTimeout(resizeRenderer, 60));
+
+document.addEventListener(
+  'touchmove',
+  (e) => {
+    if (e.target.closest('input, textarea, .overlay-modal')) return;
+    e.preventDefault();
+  },
+  { passive: false }
+);
+document.addEventListener('gesturestart', (e) => e.preventDefault());
+document.addEventListener('pointerdown', () => audio.unlock(), { capture: true });
+
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
 
 // ============================================================================
 // COMBAT, PROGRESSION & COMPASS LOGIC
@@ -1055,14 +1362,19 @@ function updateStoryAndWaypoints() {
 
   world.setBeacon(currentWaypoint, gameState === 'playing' && !victoryShown);
 
-  // Safe respawn only if somehow below world void or 0 HP (emerald valley at y=-16 is fully walkable!)
-  if (gameState === 'playing' && (ravana.pos.y < -28 || ravana.hp <= 0)) {
+  // The emerald valley floor sits near y=-16. Below -28 is the void, not a death.
+  if (gameState === 'playing' && ravana.pos.y < -28) {
     ravana.pos.copy(checkpointPos);
     ravana.vel.set(0, 0, 0);
     ravana.hp = ravana.maxHp;
+    ravana._visY = ravana.pos.y;
+    smoothCamY = ravana.pos.y;
     ravana.cape.reset(ravana.getShoulderAnchor(), ravana.getForwardVector());
+    showWhisper('නැවත මාවතට', 'The valley caught you. You are back at the last seal.', 2.2);
     audio.playHakgediya(0.92);
-    haptics.dashananSurge();
+  }
+  if (!isChillMode && ravana.hp <= 0 && (gameState === 'playing' || gameState === 'flying')) {
+    openDefeat();
   }
 }
 
@@ -1081,6 +1393,7 @@ function updateCompassArrow(fromPos, forwardYaw) {
 function updateIntroCutscene(dt) {
   introTime += dt;
   world.update(dt, ravana.pos);
+  updateLiveMood(ravana.pos, false);
   villagers.update(dt, ravana.pos);
   ravana.breathClock += dt;
   ravana.update(dt, new THREE.Vector3(), physics, audio, haptics, enemies);
@@ -1147,18 +1460,59 @@ function updateIntroCutscene(dt) {
 // ============================================================================
 const clock = new THREE.Clock();
 
+let adaptAccum = 0;
+let adaptFrames = 0;
+function noteFrame(dt) {
+  if (qualityPinned || highQuality) return;
+  adaptAccum += dt;
+  adaptFrames += 1;
+  if (adaptAccum < 1.5) return;
+  const avg = adaptAccum / adaptFrames;
+  adaptAccum = 0;
+  adaptFrames = 0;
+  if (avg > 0.018 && dprCap > 0.75) {
+    dprCap = Math.max(0.75, Math.round((dprCap - 0.15) * 100) / 100);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, dprCap));
+    if (avg > 0.022 && world.keyLight.castShadow) {
+      world.keyLight.castShadow = false;
+      renderer.shadowMap.enabled = false;
+      const btn = document.getElementById('btn-quality');
+      if (btn) btn.textContent = 'ECO';
+    }
+  }
+}
+
 function animate() {
   requestAnimationFrame(animate);
   const rawDt = Math.min(clock.getDelta(), 0.05);
+  if (!isPaused) noteFrame(rawDt);
+  if (coachTimer > 0 && !isPaused) {
+    coachTimer -= rawDt;
+    if (coachTimer <= 0) dismissCoach(true);
+  }
   if (isPaused) {
-    renderer.render(scene, camera);
+    present();
+    return;
+  }
+  if (photoMode) {
+    const dt = rawDt;
+    elapsed += dt;
+    const camDelta = input.consumeCameraDelta();
+    photoYaw -= camDelta.yaw;
+    photoPitch = THREE.MathUtils.clamp(photoPitch + camDelta.pitch, -0.45, 0.65);
+    photoDist = THREE.MathUtils.clamp(photoDist + camDelta.zoom * 0.08, 0.75, 1.8);
+    photoOffset.set(Math.sin(photoYaw) * 3.2, photoPitch * 2.2, (Math.cos(photoYaw) - 1) * 3.2);
+    camera.position.copy(photoEye).add(photoOffset);
+    camera.lookAt(photoLook);
+    world.update(dt, photoLook);
+    present();
     return;
   }
   elapsed += rawDt;
 
   if (hitStopTimer > 0) {
     hitStopTimer -= rawDt;
-    renderer.render(scene, camera);
+    present();
     return;
   }
 
@@ -1168,6 +1522,7 @@ function animate() {
   if (gameState === 'title') {
     ravana.update(dt, new THREE.Vector3(), physics, audio, haptics, enemies);
     world.update(dt, ravana.pos);
+    updateLiveMood(ravana.pos, false);
     villagers.update(dt, ravana.pos);
     danduMonara.update(dt, elapsed, { x: 0, y: 0 }, 0, [], world, audio, haptics);
     const orbit = Math.sin(elapsed * 0.24) * 0.45;
@@ -1177,14 +1532,14 @@ function animate() {
       ravana.pos.z + Math.cos(orbit) * 4.4
     );
     camera.lookAt(ravana.pos.x, ravana.pos.y + 1.85, ravana.pos.z - 12);
-    renderer.render(scene, camera);
+    present();
     return;
   }
 
   // 2. OPENING STORY CUTSCENE
   if (gameState === 'intro') {
     updateIntroCutscene(dt);
-    renderer.render(scene, camera);
+    present();
     return;
   }
 
@@ -1241,6 +1596,7 @@ function animate() {
       wildlife.update(dt, danduMonara.pos);
       villagers.update(dt, danduMonara.pos);
       audio.update(dt, 0.15, true, 14, danduMonara.pos);
+      updateLiveMood(danduMonara.pos, true);
 
       // Interactive camera: player can freely orbit & zoom around the Dandu Monara during the Tour!
       const tourCamDelta = input.consumeCameraDelta();
@@ -1271,7 +1627,7 @@ function animate() {
         time: elapsed
       });
       if (ui.motionBlur) ui.motionBlur.style.opacity = '0';
-      renderer.render(scene, camera);
+      present();
       return;
     }
 
@@ -1367,6 +1723,7 @@ function animate() {
 
     updateCompassArrow(danduMonara.pos, danduMonara.yaw);
     audio.update(dt, gameState === 'flying' ? 0.85 : 0.25, true, danduMonara.speed, danduMonara.pos);
+    updateLiveMood(danduMonara.pos, true);
 
     const flyDelta = input.consumeCameraDelta();
     if (Math.abs(flyDelta.zoom) > 0.001) {
@@ -1403,7 +1760,7 @@ function animate() {
     camTarget.y += 1.4;
     camera.lookAt(camTarget);
 
-    ui.hpFill.style.width = `${(danduMonara.hull / danduMonara.maxHull) * 100}%`;
+    syncLifeBar(danduMonara.hull / danduMonara.maxHull);
     ui.shaktiFill.style.width = '100%';
     miniMap.update({
       playerPos: danduMonara.pos,
@@ -1416,7 +1773,7 @@ function animate() {
       showWaypoint: gameState === 'flying' && !victoryShown,
       time: elapsed
     });
-    renderer.render(scene, camera);
+    present();
     return;
   }
 
@@ -1510,6 +1867,7 @@ function animate() {
   resolveOnFootCombat();
   updateStoryAndWaypoints();
   audio.update(dt, nearCombat, false, 0, ravana.pos);
+  updateLiveMood(ravana.pos, false);
 
   // Update LAND / FLY / CALL MONARA button state on foot!
   const distToMonara = ravana.pos.distanceTo(danduMonara.pos);
@@ -1523,7 +1881,7 @@ function animate() {
   // Camera forward yaw is (camYaw + PI)
   updateCompassArrow(ravana.pos, camYaw + Math.PI);
 
-  ui.hpFill.style.width = `${(ravana.hp / ravana.maxHp) * 100}%`;
+  syncLifeBar(ravana.hp / ravana.maxHp);
   ui.shaktiFill.style.width = `${ravana.shakti}%`;
 
   if (ravana.surgeActive && ravana.levitatedBodies.length > 0) {
@@ -1579,9 +1937,15 @@ function animate() {
     shakeIntensity = 0;
   }
 
+  if (ravana.grounded && footSpeed > 0.8 && !onStairs) {
+    const step = Math.sin(elapsed * (footSpeed > 7 ? 11.2 : 7.4));
+    camera.position.y += step * Math.min(0.05, footSpeed * 0.0042);
+  }
+
   fovKick *= Math.pow(0.03, dt);
-  const runFov = Math.hypot(ravana.vel.x, ravana.vel.z) > 10.5 ? 4.5 : 0;
-  camera.fov += (56 + (ravana.surgeActive ? 3.5 : 0) + runFov + fovKick - camera.fov) * Math.min(1, dt * 10);
+  const dashFov = ravana.dashTimer > 0 ? 6.5 : 0;
+  const runFov = footSpeed > 10.5 ? 3.2 : 0;
+  camera.fov += (56 + dashFov + (ravana.surgeActive ? 3.5 : 0) + runFov + fovKick - camera.fov) * Math.min(1, dt * 8);
   camera.updateProjectionMatrix();
 
   // Look slightly ahead & naturally tilt down the staircase when descending steep steps!
@@ -1591,6 +1955,11 @@ function animate() {
     smoothCamY + lookLift,
     ravana.pos.z - Math.cos(camYaw) * 2.2
   );
+  if (cineT > 0) {
+    cineT -= dt;
+    camTarget.lerp(cineLook, 0.45);
+    if (cineT <= 0) document.body.classList.remove('cinematic');
+  }
   camera.lookAt(camTarget);
   miniMap.update({
     playerPos: ravana.pos,
@@ -1604,7 +1973,7 @@ function animate() {
     time: elapsed
   });
 
-  renderer.render(scene, camera);
+  present();
 }
 
 // Live Safari Playtest & Visual Inspection Hook
@@ -1644,14 +2013,16 @@ window.__game = {
     loadedMusic: Object.keys(audio.musicTracks)
   }),
   captureFrame: () => {
-    renderer.render(scene, camera);
+    present();
     return canvas.toDataURL('image/png');
   },
+  openPhoto: (id) => openPhoto(id || 'moonlit'),
+  vista: (id) => selectVista(id),
   setCameraCloseup: () => {
     // Front 3/4 portrait of Maha Ravana's face, crown, eyes, chest armor & Kastane!
     camera.position.set(ravana.pos.x + 0.65, ravana.pos.y + 1.85, ravana.pos.z - 1.55);
     camera.lookAt(ravana.pos.x, ravana.pos.y + 1.72, ravana.pos.z);
-    renderer.render(scene, camera);
+    present();
     return canvas.toDataURL('image/png');
   },
   testClimbStairs: () => {
@@ -1675,28 +2046,90 @@ window.__game = {
     if (!lm) return '';
     camera.position.set(lm.pos.x + 32, lm.pos.y + 22, lm.pos.z + 36);
     camera.lookAt(lm.pos.x, lm.pos.y + 4, lm.pos.z);
-    renderer.render(scene, camera);
+    present();
     return canvas.toDataURL('image/png');
   },
   captureBeach: () => {
     villagers.update(0.016, new THREE.Vector3(0, -15.5, 178));
     camera.position.set(-24, -5.5, 202);
     camera.lookAt(2, -14.2, 172);
-    renderer.render(scene, camera);
+    present();
     return canvas.toDataURL('image/png');
   },
   captureLandscape: () => {
     camera.position.set(-68, 36, 98);
     camera.lookAt(8, -6, -34);
-    renderer.render(scene, camera);
+    present();
     return canvas.toDataURL('image/png');
+  },
+  assetsReady: () => !!world.envatoReady,
+  playAt: (x, z, yaw = 0) => {
+    startChillRoam({ coach: false });
+    const hit = physics.getGroundHeight(x, z, 48, 12);
+    const y = (hit > -80 ? hit : world.getTerrainHeight(x, z)) + 0.16;
+    ravana.pos.set(x, y, z);
+    ravana._visY = y;
+    ravana.vel.set(0, 0, 0);
+    ravana.facingYaw = yaw;
+    camYaw = yaw + Math.PI;
+    smoothCamY = y;
+    updateLiveMood(ravana.pos, false);
+    const back = 7.2;
+    camera.position.set(x + Math.sin(camYaw) * back, y + 3.3, z + Math.cos(camYaw) * back);
+    camera.lookAt(x - Math.sin(camYaw) * 5, y + 1.7, z - Math.cos(camYaw) * 5);
+    world.update(0.016, ravana.pos);
+    villagers.update(0.016, ravana.pos);
+    wildlife.update(0.016, ravana.pos);
+    ui.hud.classList.add('visible');
+    ui.whisperBox.classList.remove('visible');
+    whisperTimer = 0;
+    present();
+    isPaused = true;
+    return { mood: liveMood, y: Number(y.toFixed(2)), ready: !!world.envatoReady, backend: window.__gpuBackend };
+  },
+  flyAt: (x, y, z) => {
+    startChillRoam({ coach: false });
+    gameState = 'freefly';
+    danduMonara.flying = true;
+    danduMonara.pos.set(x, y, z);
+    ravana.mounted = true;
+    setFlightUI(true);
+    updateLiveMood(danduMonara.pos, true);
+    camera.position.set(x + 18, y + 8, z + 16);
+    camera.lookAt(x - 4, y + 1, z - 10);
+    world.update(0.016, danduMonara.pos);
+    ui.hud.classList.add('visible');
+    ui.whisperBox.classList.remove('visible');
+    whisperTimer = 0;
+    present();
+    isPaused = true;
+    return { mood: liveMood, ready: !!world.envatoReady, backend: window.__gpuBackend };
+  },
+  holdShot: (kind) => {
+    isPaused = true;
+    photoMode = false;
+    ui.hud.classList.remove('visible');
+    document.getElementById('photo-mode')?.classList.remove('visible');
+    document.getElementById('whisper-box')?.classList.remove('visible');
+    if (kind === 'village') {
+      camera.position.set(68, -4.5, 36);
+      camera.lookAt(90, -13.5, 6);
+    } else if (kind === 'galle') {
+      camera.position.set(-22, -7, 186);
+      camera.lookAt(8, -14.2, 164);
+    } else {
+      camera.position.set(58, -6, 42);
+      camera.lookAt(18, -12, 4);
+    }
+    present();
+    return kind || 'jungle';
   },
   captureCave: () => {
     villagers.update(0.016, new THREE.Vector3(-124, -15.8, -29.5));
     world.update(0.016, new THREE.Vector3(-124, -15.8, -29.5));
     camera.position.set(-108.5, -13.2, -29.5);
     camera.lookAt(-135, -14.0, -29.5);
-    renderer.render(scene, camera);
+    present();
     return canvas.toDataURL('image/png');
   },
   captureStairsDown: (place = 'sigiriya') => {
@@ -1734,7 +2167,7 @@ window.__game = {
     camera.lookAt(camTarget);
     ravana.update(1 / 60, new THREE.Vector3(), physics, audio, haptics, enemies, false, true);
     world.update(0.016, ravana.pos);
-    renderer.render(scene, camera);
+    present();
     return {
       img: canvas.toDataURL('image/png'),
       ravanaPos: ravana.pos.toArray().map((n) => Number(n.toFixed(2))),
@@ -1746,21 +2179,21 @@ window.__game = {
   captureStairTop: () => {
     camera.position.set(0, 14.8, -32.5);
     camera.lookAt(0, 12.2, -46);
-    renderer.render(scene, camera);
+    present();
     return canvas.toDataURL('image/png');
   },
   captureRavanaFalls: () => {
     world.update(0.016, new THREE.Vector3(-108, -10, -56));
     camera.position.set(-84, -6.5, -45);
     camera.lookAt(-114, -6.5, -56);
-    renderer.render(scene, camera);
+    present();
     return canvas.toDataURL('image/png');
   },
   captureSriPada: () => {
     villagers.update(0.016, new THREE.Vector3(-126, 2, 128));
     camera.position.set(-88, 12, 162);
     camera.lookAt(-144, 14, 128);
-    renderer.render(scene, camera);
+    present();
     return canvas.toDataURL('image/png');
   },
   captureRavanaCharisma: () => {
@@ -1773,7 +2206,7 @@ window.__game = {
     }
     camera.position.set(1.15, 1.95, 8.35);
     camera.lookAt(0, 1.52, 11.5);
-    renderer.render(scene, camera);
+    present();
     return canvas.toDataURL('image/png');
   },
   testSriPadaClimb: () => {
@@ -1809,7 +2242,7 @@ window.__game = {
     villagers.update(0.016, new THREE.Vector3(0, 0, 12));
     camera.position.set(0.5, 3.8, 19.5);
     camera.lookAt(0.5, 1.2, 11.5);
-    renderer.render(scene, camera);
+    present();
     return canvas.toDataURL('image/png');
   },
   testFlightCollision: () => {
@@ -2007,7 +2440,7 @@ window.__game = {
     const backDir = danduMonara.getForwardDir().negate();
     camera.position.copy(danduMonara.pos).addScaledVector(backDir, 11.2).add(new THREE.Vector3(0, 5.2, 0));
     camera.lookAt(danduMonara.pos.clone().addScaledVector(danduMonara.getForwardDir(), 12));
-    renderer.render(scene, camera);
+    present();
     return canvas.toDataURL('image/png');
   }
 };

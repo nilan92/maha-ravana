@@ -24,12 +24,14 @@ export class HeladivaWildlife {
 
   _tryLoadCustomWildlifeModels() {
     const swapSlot = (animalType, slotKey, targetHeight) => {
-      const matching = this.animals.filter((a) => a.type === animalType);
-      matching.forEach((a) => {
+      const matching = this.animals.filter((animal) => animal.type === animalType);
+      matching.forEach((animal) => {
         loadOptionalModel(slotKey, { targetHeight }).then((loaded) => {
           if (!loaded) return;
-          a.group.children.forEach((c) => (c.visible = false));
-          a.group.add(loaded.group);
+          animal.group.children.forEach((child) => {
+            child.visible = false;
+          });
+          animal.group.add(loaded.group);
           if (loaded.mixer) this.customMixers.push(loaded.mixer);
         });
       });
@@ -491,9 +493,7 @@ export class HeladivaWildlife {
 
   update(dt, playerPos) {
     this.time += dt;
-    for (let i = 0; i < this.customMixers.length; i++) {
-      this.customMixers[i].update(dt);
-    }
+    for (let i = 0; i < this.customMixers.length; i++) this.customMixers[i].update(dt);
 
     for (let i = 0; i < this.animals.length; i++) {
       const a = this.animals[i];

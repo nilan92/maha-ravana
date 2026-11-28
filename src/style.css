@@ -22,14 +22,19 @@
 
 html,
 body {
+  position: fixed;
+  inset: 0;
   width: 100%;
   height: 100%;
+  height: 100dvh;
   overflow: hidden;
   background: var(--ink);
   color: var(--ivory);
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   touch-action: none;
   overscroll-behavior: none;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 #game-canvas {
@@ -37,7 +42,105 @@ body {
   inset: 0;
   width: 100%;
   height: 100%;
+  height: 100dvh;
   display: block;
+  touch-action: none;
+}
+#game-canvas.filter-warm { filter: sepia(0.28) saturate(1.25) contrast(1.04); }
+#game-canvas.filter-moon { filter: saturate(0.82) contrast(1.08) brightness(0.96); }
+#game-canvas.filter-ink { filter: grayscale(1) contrast(1.12); }
+body.grade-warm #game-canvas:not(.filter-ink):not(.filter-moon):not(.filter-warm) { filter: saturate(1.08); }
+body.cinematic::before,
+body.cinematic::after {
+  content: '';
+  position: fixed;
+  left: 0;
+  right: 0;
+  height: 8vh;
+  background: #0b0907;
+  z-index: 20;
+  pointer-events: none;
+}
+body.cinematic::before { top: 0; }
+body.cinematic::after { bottom: 0; }
+
+.photo-mode {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  display: none;
+  pointer-events: none;
+}
+.photo-mode.visible { display: block; }
+.photo-top, .photo-scenes, .photo-filters, .photo-hint { pointer-events: auto; }
+.photo-top {
+  position: absolute;
+  top: max(10px, env(safe-area-inset-top));
+  left: max(10px, env(safe-area-inset-left));
+  right: max(10px, env(safe-area-inset-right));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.photo-title {
+  font-family: 'Cinzel', Georgia, serif;
+  letter-spacing: 0.12em;
+  font-size: 0.78rem;
+  color: #f1e8d6;
+  text-shadow: 0 1px 6px #000;
+}
+.photo-text {
+  min-height: 44px;
+  min-width: 72px;
+  border: 1px solid rgba(198, 161, 91, 0.7);
+  background: rgba(16, 13, 10, 0.72);
+  color: #f1e8d6;
+  font-family: 'Cinzel', Georgia, serif;
+  letter-spacing: 0.14em;
+  font-size: 0.72rem;
+}
+.photo-hint {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  top: max(64px, calc(env(safe-area-inset-top) + 54px));
+  text-align: center;
+  font-size: 0.72rem;
+  color: rgba(241, 232, 214, 0.8);
+  text-shadow: 0 1px 6px #000;
+}
+.photo-scenes, .photo-filters {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 8px max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left));
+  -webkit-overflow-scrolling: touch;
+}
+.photo-scenes { bottom: max(64px, calc(env(safe-area-inset-bottom) + 58px)); }
+.photo-filters { bottom: max(10px, env(safe-area-inset-bottom)); }
+.photo-scenes button, .photo-filters button {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid rgba(198, 161, 91, 0.55);
+  background: rgba(16, 13, 10, 0.78);
+  color: #f1e8d6;
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+}
+.photo-scenes button.on, .photo-filters button.on {
+  background: rgba(148, 48, 32, 0.9);
+  border-color: #e6c98a;
+}
+
+body.is-coarse #motion-blur-fx {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 /* ============================================================================
@@ -343,6 +446,8 @@ body {
   outline-offset: -6px;
   border-radius: 3px;
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75);
+  max-height: calc(100dvh - 28px);
+  overflow: auto;
 }
 
 .sinhala-crest {
@@ -390,6 +495,18 @@ body {
   color: rgba(241, 232, 214, 0.86);
   text-shadow: 0 1px 8px rgba(0, 0, 0, 0.95);
   margin-bottom: 16px;
+}
+.control-hint {
+  margin-top: 12px;
+  font-size: 0.72rem;
+  line-height: 1.4;
+  letter-spacing: 0.04em;
+  color: rgba(241, 232, 214, 0.72);
+}
+.hint-touch { display: none; }
+@media (pointer: coarse) {
+  .hint-keys { display: none; }
+  .hint-touch { display: block; }
 }
 
 .title-actions {
@@ -482,13 +599,6 @@ body {
   color: rgba(241, 232, 214, 0.78);
   text-decoration: none;
   border-bottom: 1px solid var(--brass-dim);
-  padding-bottom: 2px;
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.95);
-  transition: color 140ms ease, border-color 140ms ease;
-}
-.title-site-link:hover {
-  color: var(--brass);
-  border-color: var(--brass);
 }
 
 /* ============================================================================
@@ -532,7 +642,7 @@ body {
   background: transparent;
   border: none;
   padding: 2px 0;
-  width: 118px;
+  width: 148px;
   flex-shrink: 0;
   transition: opacity 420ms ease;
 }
@@ -557,17 +667,39 @@ body {
   text-shadow: 0 1px 6px rgba(0, 0, 0, 0.95);
   letter-spacing: 0.06em;
 }
+.bar-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 3px;
+}
+.bar-row:last-child { margin-bottom: 0; }
+.bar-name {
+  width: 46px;
+  flex-shrink: 0;
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 0.46rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--brass);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
+}
 .bar-track {
-  height: 3px;
+  flex: 1;
+  height: 5px;
   background: rgba(18, 15, 12, 0.56);
   border: 0.5px solid rgba(198, 161, 91, 0.35);
   overflow: hidden;
-  margin-bottom: 3px;
 }
 .bar-track.thin {
-  height: 2px;
+  height: 3px;
   border-color: rgba(198, 161, 91, 0.25);
-  margin-bottom: 0;
+}
+#vitals.hp-low .bar-fill.hp {
+  background: #e36a4a;
+}
+#vitals.hp-low .bar-name {
+  color: #f0b0a0;
 }
 .bar-fill {
   height: 100%;
@@ -612,6 +744,14 @@ body {
   flex-direction: column;
   min-width: 0;
 }
+.zone-now {
+  display: block;
+  font-size: 0.62rem;
+  letter-spacing: 0.08em;
+  color: var(--brass);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.95);
+  margin-bottom: 2px;
+}
 .obj-si {
   font-family: 'Noto Serif Sinhala', serif;
   font-size: 0.64rem;
@@ -638,8 +778,8 @@ body {
   flex-shrink: 0;
 }
 .icon-btn {
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   border: none;
   border-radius: 0;
   background: rgba(18, 14, 11, 0.68);
@@ -662,9 +802,6 @@ body {
 .icon-btn.active {
   background: rgba(56, 90, 79, 0.88);
   filter: drop-shadow(0 0 1.3px rgba(236, 204, 134, 0.95)) drop-shadow(0 3px 8px rgba(0, 0, 0, 0.5));
-}
-.icon-btn.exit-btn:hover {
-  background: rgba(148, 48, 32, 0.85);
 }
 
 .settings-row {
@@ -842,6 +979,8 @@ body {
   margin-top: -51px;
   opacity: 0.88;
 }
+body.is-coarse #joy-base { opacity: 0.55; }
+body.is-coarse #joy-base.active { opacity: 0.94; }
 #joy-base.running .joy-lotus-svg {
   color: var(--ivory);
 }
@@ -891,10 +1030,12 @@ body.flying .throttle-box {
 #throttle-slider {
   writing-mode: vertical-lr;
   direction: rtl;
-  width: 18px;
-  height: 82px;
+  width: 32px;
+  height: 88px;
   accent-color: var(--brass);
   cursor: pointer;
+  font-size: 16px;
+  touch-action: none;
 }
 
 /* ============================================================================
@@ -920,7 +1061,8 @@ body.flying .throttle-box {
   align-items: center;
   justify-content: center;
   gap: 7px;
-  padding: 8px 22px;
+  min-height: 44px;
+  padding: 10px 22px;
   border: none;
   border-radius: 0;
   color: var(--ivory);
@@ -971,8 +1113,8 @@ body.flying .throttle-box {
   position: fixed;
   right: max(12px, env(safe-area-inset-right));
   bottom: max(12px, env(safe-area-inset-bottom));
-  width: 168px;
-  height: 164px;
+  width: 184px;
+  height: 176px;
   transition: opacity 420ms ease;
 }
 
@@ -1051,8 +1193,8 @@ body.flying .fly-icon {
 
 /* Primary: Carved 8-Petal Nelum Sacred Lotus Shield (STRIKE / FIRE) */
 .orb-primary {
-  width: 72px;
-  height: 72px;
+  width: 76px;
+  height: 76px;
   right: 0;
   bottom: 0;
 }
@@ -1071,9 +1213,9 @@ body.flying .orb-primary .shape-fill {
 
 /* JUMP / UP: Sacred Pointed Bo-Leaf (බෝ පත්‍රය) */
 .orb-jump {
-  width: 54px;
-  height: 58px;
-  right: 78px;
+  width: 60px;
+  height: 64px;
+  right: 82px;
   bottom: 4px;
   padding-top: 6px;
 }
@@ -1083,10 +1225,10 @@ body.flying .orb-primary .shape-fill {
 
 /* DASH / RUN / BOOST: Swept Liyawela Peacock-Plume Leaf */
 .orb-dash {
-  width: 56px;
-  height: 54px;
-  right: 102px;
-  bottom: 66px;
+  width: 62px;
+  height: 60px;
+  right: 108px;
+  bottom: 70px;
 }
 .orb-dash .shape-fill {
   fill: rgba(22, 32, 36, 0.72);
@@ -1094,10 +1236,10 @@ body.flying .orb-primary .shape-fill {
 
 /* SURGE / DOWN: Sculpted Pahana Flame-Crest Drop */
 .orb-surge {
-  width: 56px;
-  height: 58px;
-  right: 10px;
-  bottom: 84px;
+  width: 62px;
+  height: 64px;
+  right: 8px;
+  bottom: 88px;
   opacity: 0.62;
   padding-top: 4px;
 }
@@ -1158,8 +1300,7 @@ body.clean-view .context-dock,
 body.clean-view .action-cluster,
 body.clean-view #npc-chat-card,
 body.clean-view #tour-dock,
-body.clean-view #btn-pause,
-body.clean-view #btn-exit-hud {
+body.clean-view #btn-pause {
   opacity: 0 !important;
   pointer-events: none !important;
 }
@@ -1278,6 +1419,40 @@ body.tour-mode .objective-chip {
 }
 
 /* OVERLAY MODALS (Pause & Victory) */
+.coach-card {
+  position: fixed;
+  z-index: 32;
+  left: 50%;
+  top: max(92px, calc(env(safe-area-inset-top) + 78px));
+  transform: translateX(-50%);
+  width: min(92vw, 340px);
+  display: none;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px 16px;
+  background: rgba(16, 13, 10, 0.92);
+  border: 1px solid rgba(198, 161, 91, 0.6);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+}
+.coach-card.visible { display: flex; }
+@media (max-width: 659px) and (orientation: portrait) {
+  .coach-card {
+    top: max(168px, calc(env(safe-area-inset-top) + 152px));
+  }
+}
+.coach-kicker {
+  font-family: 'Cinzel', Georgia, serif;
+  letter-spacing: 0.16em;
+  font-size: 0.78rem;
+  color: var(--ivory);
+}
+.coach-card p {
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: rgba(241, 232, 214, 0.88);
+}
+.coach-card .mythic-cta { min-height: 44px; }
+
 .overlay-modal {
   position: fixed;
   inset: 0;
@@ -1286,6 +1461,7 @@ body.tour-mode .objective-chip {
   align-items: center;
   justify-content: center;
   padding: 20px;
+  overflow: auto;
   background: rgba(10, 8, 6, 0.72);
   opacity: 0;
   visibility: hidden;
@@ -1313,7 +1489,13 @@ body.tour-mode .objective-chip {
 }
 .victory-btns {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
+}
+.victory-btns .mythic-cta {
+  flex: 1;
+  min-height: 44px;
+  min-width: 120px;
 }
 .modal-card.compact {
   max-width: 310px;
@@ -1334,11 +1516,11 @@ body.tour-mode .objective-chip {
     row-gap: 5px;
   }
   .vitals-compact {
-    width: 106px;
+    width: 156px;
   }
   .icon-btn {
-    width: 30px;
-    height: 30px;
+    width: 40px;
+    height: 40px;
   }
   .objective-chip {
     order: 3;
@@ -1448,11 +1630,11 @@ body.tour-mode .objective-chip {
     gap: 5px;
   }
   .vitals-compact {
-    width: 102px;
+    width: 148px;
   }
   .icon-btn {
-    width: 30px;
-    height: 30px;
+    width: 40px;
+    height: 40px;
   }
   #joy-base {
     width: 84px;
@@ -1477,7 +1659,7 @@ body.tour-mode .objective-chip {
     height: 62px;
   }
   .action-cluster {
-    transform: scale(0.82);
+    transform: scale(0.92);
     transform-origin: bottom right;
     bottom: max(10px, env(safe-area-inset-bottom));
   }

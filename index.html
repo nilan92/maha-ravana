@@ -6,19 +6,36 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
     />
-    <meta name="theme-color" content="#110e0b" />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
     <title>මහා රාවණ • MAHA RAVANA — Play Free 3D Sri Lankan Open-World Game</title>
     <meta
       name="description"
       content="Play MAHA RAVANA free in your browser — explore Sigiriya Lion Rock, fly the legendary Dandu Monara, climb all 4 stages of Sri Pada, and discover 10 iconic Sri Lankan landmarks."
     />
+    <meta
+      name="keywords"
+      content="Maha Ravana game, Sri Lanka 3D browser game, Heladiva, Sigiriya game, Dandu Monara, Sri Pada climb, Ravana Cave, Ravana Falls, Sri Lankan folklore game, Three.js open world"
+    />
+    <meta name="theme-color" content="#110e0b" />
+    <meta name="robots" content="index, follow" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Maha Ravana" />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="MAHA RAVANA (මහා රාවණ) — 3D Sri Lankan Open-World Adventure" />
     <meta
       property="og:description"
       content="Ascend Sigiriya, awaken the Dandu Monara, and explore 10 Sri Lankan landmarks at 60 FPS right in your browser."
     />
+    <meta property="og:image" content="./textures/sigiriya_rock.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="MAHA RAVANA — 3D Sri Lankan Folklore Adventure" />
+    <meta
+      name="twitter:description"
+      content="Zero download. Play on phone or desktop: Sigiriya, Sri Pada 4-stage climb, Ravana Cave, Galle Beach, Nine Arch Bridge, and Kandy."
+    />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -27,6 +44,11 @@
     />
   </head>
   <body>
+    <script>
+      window.addEventListener('error', (event) => {
+        window.__bootError = String(event.message || event.error || 'error');
+      });
+    </script>
     <!-- MYTHIC SRI LANKAN SOLAR LOTUS LOADING SCREEN (Instant First-Paint, Zero Flash) -->
     <div id="loading-screen" aria-label="Loading Heladiva">
       <div class="load-embers" aria-hidden="true">
@@ -131,6 +153,8 @@
           </button>
         </div>
         <a class="title-site-link" href="./about.html">පිටවන්න • STORY &amp; ABOUT WEBSITE ↗</a>
+        <p class="control-hint hint-touch">Thumb the left lotus to walk. Drag the right side of the sky to look.</p>
+        <p class="control-hint hint-keys">WASD walks. Drag to look. J strikes. Space jumps. F flies.</p>
       </div>
     </div>
 
@@ -140,19 +164,26 @@
       <div class="hud-top-stack">
         <div class="hud-top">
           <!-- Compact Vitals -->
-          <div class="vitals-compact">
+          <div id="vitals" class="vitals-compact">
             <div class="hero-row">
               <span class="hero-si">මහා රාවණ</span>
               <span id="landmark-count" class="lm-count">1/10</span>
             </div>
-            <div class="bar-track"><div id="hp-fill" class="bar-fill hp"></div></div>
-            <div class="bar-track thin"><div id="shakti-fill" class="bar-fill shakti"></div></div>
+            <div class="bar-row">
+              <span class="bar-name">LIFE</span>
+              <div class="bar-track"><div id="hp-fill" class="bar-fill hp"></div></div>
+            </div>
+            <div class="bar-row">
+              <span class="bar-name">SHAKTI</span>
+              <div class="bar-track thin"><div id="shakti-fill" class="bar-fill shakti"></div></div>
+            </div>
           </div>
 
           <!-- Clear Story & Waypoint Compass Pill -->
           <div class="objective-chip">
             <span id="compass-arrow" class="compass-arrow">▲</span>
             <div class="obj-wrap">
+              <span id="zone-now" class="zone-now">සීගිරිය • Sigiriya</span>
               <span id="obj-si" class="obj-si">සීගිරි ජල උද්‍යාන</span>
               <span id="obj-en" class="obj-en">Act I • Lift the Lion Gate Seal</span>
             </div>
@@ -166,16 +197,15 @@
                 <circle cx="12" cy="12" r="2.8" />
               </svg>
             </button>
+            <button id="btn-photo" class="icon-btn" aria-label="Photo Mode" title="Photo Mode">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M4 8h3l2-2h6l2 2h3v10H4z" />
+                <circle cx="12" cy="13" r="3.2" />
+              </svg>
+            </button>
             <button id="btn-pause" class="icon-btn" aria-label="Pause & Settings" title="Pause & Settings">
               <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
                 <path d="M6.5 5h3.5v14H6.5zm7.5 0h3.5v14H14z" />
-              </svg>
-            </button>
-            <button id="btn-exit-hud" class="icon-btn exit-btn" aria-label="Exit to Website" title="Exit to Story Website">
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-                <polyline points="16 17 21 12 16 7" />
-                <line x1="21" y1="12" x2="9" y2="12" />
               </svg>
             </button>
           </div>
@@ -343,6 +373,7 @@
         </div>
         <div class="pause-actions">
           <button id="btn-resume" class="mythic-cta">RESUME</button>
+          <button id="btn-photo-pause" class="mythic-cta alt">PHOTO MODE</button>
           <button id="btn-tour-pause" class="mythic-cta tour-cta">AUTO FUN TOUR</button>
           <button id="btn-chill-pause" class="mythic-cta alt">CHILL FREE ROAM</button>
           <button id="btn-restart-pause" class="mythic-cta subtle">RESTART STORY</button>
@@ -350,6 +381,27 @@
             <span class="cta-si">පිටවන්න</span>
             <span class="cta-en">EXIT TO WEBSITE ↗</span>
           </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- First-run movement card. The world keeps running underneath. -->
+    <div id="coach-card" class="coach-card hud-interactive">
+      <div class="sinhala-crest">ගමන් මග</div>
+      <div class="coach-kicker">HOW TO MOVE</div>
+      <p id="coach-copy"></p>
+      <button id="btn-coach-ok" class="mythic-cta">GOT IT</button>
+    </div>
+
+    <!-- DEFEAT OVERLAY -->
+    <div id="defeat-screen" class="overlay-modal hud-interactive">
+      <div class="modal-card">
+        <div class="sinhala-crest">අඳුර වැටුණා</div>
+        <h2>THE SHADOW HOLDS</h2>
+        <p>Maha Ravana has fallen. Rise again at the last seal, or begin the tale once more in the Water Gardens.</p>
+        <div class="victory-btns">
+          <button id="btn-rise" class="mythic-cta">RISE AGAIN</button>
+          <button id="btn-defeat-restart" class="mythic-cta alt">RESTART</button>
         </div>
       </div>
     </div>
@@ -365,6 +417,22 @@
           <button id="btn-replay" class="mythic-cta">REPLAY</button>
         </div>
         <a class="title-site-link" href="./about.html" style="margin-top:12px">පිටවන්න • EXIT TO WEBSITE ↗</a>
+      </div>
+    </div>
+
+    <div id="photo-mode" class="photo-mode hud-interactive">
+      <div class="photo-top">
+        <button id="btn-photo-close" class="photo-text">DONE</button>
+        <span id="photo-title" class="photo-title">Moonlit Stupa</span>
+        <button id="btn-photo-save" class="photo-text">SAVE</button>
+      </div>
+      <p class="photo-hint">Drag to frame. Pinch or the slider is the game zoom. SAVE downloads a still.</p>
+      <div id="photo-scenes" class="photo-scenes"></div>
+      <div class="photo-filters">
+        <button type="button" data-filter="none" class="on">NATURAL</button>
+        <button type="button" data-filter="warm">WARM</button>
+        <button type="button" data-filter="moon">MOON</button>
+        <button type="button" data-filter="ink">INK</button>
       </div>
     </div>
 
